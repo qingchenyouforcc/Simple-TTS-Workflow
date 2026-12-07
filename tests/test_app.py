@@ -22,7 +22,8 @@ def test_index_renders_form() -> None:
     assert 'id="results-nav"' in response.text
     assert 'data-view-panel="studio"' in response.text
     assert 'data-view-panel="results"' in response.text
-    assert response.text.count("data-mode-value=") == 7
+    assert response.text.count("data-mode-value=") == 8
+    assert 'data-mode-value="gpt_sovits_v2"' in response.text
     assert 'data-mode-value="scene_dubbing"' in response.text
     assert 'name="scene_dubbing_mode"' in response.text
     assert 'data-scene-dubbing-mode="auto"' in response.text

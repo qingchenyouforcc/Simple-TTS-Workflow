@@ -983,6 +983,52 @@ textarea::placeholder {
   align-items: end;
 }
 
+.v2-asset { min-width: 0; }
+.asset-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.v2-asset-label, .asset-path-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.v2-asset-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+.v2-asset-controls select { text-overflow: ellipsis; }
+.v2-asset-controls .secondary-button { white-space: nowrap; }
+.path-action {
+  background: transparent;
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.asset-note {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+  font-size: 0.75rem;
+}
+.asset-note:empty { display: none; }
+#asset-path-dialog, #v2-preset-dialog {
+  width: min(440px, 92vw);
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+}
+#asset-path-dialog::backdrop, #v2-preset-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+#asset-path-dialog .field, #v2-preset-dialog .field { margin-top: 0; }
+label[for="v2-preset"] { margin-bottom: 6px; }
+.asset-path-actions { justify-content: flex-end; margin-top: 16px; }
+
 .batch-tip {
   display: flex;
   min-height: 46px;
@@ -1379,7 +1425,7 @@ textarea::placeholder {
 .candidate-help { margin-top: 12px; }
 
 /* Settings shares the workspace header and panel layout with other views. */
-.settings-panel { margin-top: 24px; }
+.settings-view .settings-panel { margin-top: 24px; }
 .settings-row {
   display: flex;
   flex-wrap: wrap;

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import shutil
 import time
 from importlib.util import find_spec
 from dataclasses import dataclass, field
@@ -11,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 import soundfile as sf
+
+from . import gpt_sovits
 
 from .emotion import AssistedSceneInput, EmotionAnalysis, EmotionAnalyzer
 from .model_download import resolve_huggingface_model
@@ -27,6 +30,7 @@ MODE_SCENE_DUBBING = "scene_dubbing"
 SCENE_DUBBING_MODE_AUTO = "auto"
 SCENE_DUBBING_MODE_ASSISTED = "assisted"
 MODE_CLONE = "clone"
+MODE_GPT_SOVITS_V2 = "gpt_sovits_v2"
 MODE_VOICE_DESIGN = "voice_design"
 MODE_VOICE_DESIGN_THEN_CLONE = "voice_design_then_clone"
 
@@ -228,6 +232,38 @@ class QwenTTSService:
         )
         logger.info("Qwen clone generation completed: outputs=%s output_dir=%s", len(items), output_run_dir)
         return GenerationResult(output_dir=str(output_run_dir), items=items)
+
+    def generate_gpt_sovits_v2(
+        self, *, ref_audio_path: Path, ref_text: str, texts: list[str], text_lang: str, prompt_lang: str,
+        gpt: Path | None = None, sovits: Path | None = None,
+    ) -> GenerationResult:
+        clean_texts = _clean_texts(texts)
+        if text_lang not in gpt_sovits.LANGUAGES or prompt_lang not in gpt_sovits.LANGUAGES:
+            raise ValueError("GPT-SoVITS 不支持所选语言。")
+        prompt = ref_text.strip()
+        if not prompt:
+            raise ValueError("Reference text is required.")
+        run_dir = self._create_output_run_dir()
+        items = []
+        try:
+            for index, text in enumerate(clean_texts, 1):
+                audio = gpt_sovits.synthesize(text, text_lang, ref_audio_path, prompt, prompt_lang, gpt, sovits)
+                filename = f"line_{index:03}.wav"
+                path = run_dir / filename
+                path.write_bytes(audio)
+                items.append(GeneratedAudio(index, text, filename, str(path), f"/outputs/{run_dir.name}/{filename}"))
+            self._write_metadata(
+                output_run_dir=run_dir, engine=MODE_GPT_SOVITS_V2, mode=MODE_GPT_SOVITS_V2,
+                model_id="GPT-SoVITS V2", ref_audio_path=ref_audio_path, ref_text=prompt,
+                language=text_lang, style_instruction=None, items=items, generation_params={
+                    "prompt_lang": prompt_lang, "gpt_weights": str(gpt or gpt_sovits.GPT_WEIGHT),
+                    "sovits_weights": str(sovits or gpt_sovits.SOVITS_WEIGHT),
+                },
+            )
+        except Exception:
+            shutil.rmtree(run_dir)
+            raise
+        return GenerationResult(output_dir=str(run_dir), items=items)
 
     def generate_vox_controllable_clone(
         self,

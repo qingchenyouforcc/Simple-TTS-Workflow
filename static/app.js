@@ -42,6 +42,8 @@ const candidateHelp = document.querySelector("#candidate-help");
 const themeToggle = document.querySelector("#theme-toggle");
 const toast = document.querySelector("#toast");
 const cloneModes = ["vox_controllable_clone", "scene_dubbing", "vox_hifi_clone", "clone"];
+let sovitsTranscript = "";
+let otherTranscript = "";
 
 let voicePresets = [];
 let activePresetName = "";
@@ -62,6 +64,7 @@ function loadRegenerationCount() {
 }
 
 const modeNotes = {
+  gpt_sovits_v2: "指定参考音频和逐字稿即可生成。使用自己的 V2 模型时，填写 GPT 和 SoVITS 权重的本机路径。",
   vox_controllable_clone: "推荐入门使用。上传一段参考音频保留音色，再用自然语言控制情绪、节奏与表达方式。",
   scene_dubbing: "Qwen3.5 会理解文本情景并设计情绪与表达，再由 VoxCPM2 使用指定音色完成配音。",
   vox_design: "不需要参考音频。描述你想要的声音与语气，VoxCPM2 会直接生成一个新的表达。",
@@ -72,6 +75,7 @@ const modeNotes = {
 };
 
 const modeMeta = {
+  gpt_sovits_v2: { title: "跨语言克隆", category: "声音克隆 · GPT-SoVITS V2" },
   vox_controllable_clone: { title: "可控克隆", category: "声音克隆 · VOXCPM2" },
   scene_dubbing: { title: "情景配音", category: "智能配音 · QWEN3.5 + VOXCPM2" },
   vox_design: { title: "语音设计", category: "声音设计 · VOXCPM2" },
@@ -82,9 +86,10 @@ const modeMeta = {
 };
 
 const visibility = {
-  reference_audio: ["vox_controllable_clone", "scene_dubbing", "vox_hifi_clone", "clone"],
+  reference_audio: [...cloneModes, "gpt_sovits_v2"],
+  general_language: Object.keys(modeMeta).filter(mode => mode !== "gpt_sovits_v2"),
   voice_preset: cloneModes,
-  reference_text: ["vox_hifi_clone", "clone"],
+  reference_text: ["vox_hifi_clone", "clone", "gpt_sovits_v2"],
   style: ["vox_controllable_clone", "vox_design", "voice_design", "voice_design_then_clone"],
   voice_design_then_clone: ["voice_design_then_clone"],
   vox_params: ["vox_controllable_clone", "scene_dubbing", "vox_design", "vox_hifi_clone"],
@@ -156,8 +161,202 @@ async function restoreSavedResults() {
   }
 }
 
+function applyAssetPath(select, path) {
+  select.querySelector("[data-pending]")?.remove();
+  if (!Array.from(select.options).some(option => option.value === path)) {
+    select.add(new Option(path.split(/[\\/]/).pop(), path));
+  }
+  select.value = path;
+  select.dispatchEvent(new Event("change"));
+}
+
+function bindAssetPickers() {
+  const dialog = document.querySelector("#asset-path-dialog");
+  const pathInput = document.querySelector("#asset-path-value");
+  let editing;
+  document.querySelector("#asset-path-cancel").addEventListener("click", () => dialog.close("cancel"));
+  dialog.addEventListener("close", () => {
+    if (dialog.returnValue !== "apply") return;
+    const path = pathInput.value.trim().replace(/^"|"$/g, "");
+    if (!path) return;
+    const select = editing.querySelector("select");
+    applyAssetPath(select, path);
+  });
+
+  for (const row of form.querySelectorAll("[data-asset]")) {
+    const select = row.querySelector("select");
+    const defaultText = select.options[0].text;
+    const note = row.querySelector(".asset-note");
+    const browse = row.querySelector("[data-folder]");
+    const file = row.querySelector("[data-file]");
+    const paste = row.querySelector("[data-paste]");
+    select.addEventListener("change", () => {
+      select.required = select.selectedOptions[0]?.dataset.pending === "true";
+      select.title = select.value;
+      if (!select.required) {
+        select.querySelector("[data-pending]")?.remove();
+        const slash = Math.max(select.value.lastIndexOf("/"), select.value.lastIndexOf("\\"));
+        note.textContent = select.value.slice(0, slash + 1);
+        note.title = select.value;
+      }
+      clearInvalidState(select);
+      updateUploadState();
+      updateReadiness();
+    });
+    paste.addEventListener("click", () => {
+      editing = row;
+      dialog.returnValue = "";
+      document.querySelector("#asset-path-label").textContent = row.querySelector("label").textContent + " · 完整文件路径";
+      pathInput.value = select.value;
+      dialog.showModal();
+      pathInput.focus();
+      pathInput.select();
+    });
+    async function openPicker(event) {
+      const pickingFile = event.currentTarget === file;
+      browse.disabled = paste.disabled = file.disabled = true;
+      try {
+        const endpoint = pickingFile ? "file/" + select.name : "folder";
+        const response = await fetch("/api/gpt-sovits/" + endpoint, {
+          method: "POST", headers: { "X-Folder-Picker": "1" },
+        });
+        const result = await parseResponse(response);
+        if (!response.ok) throw new Error(result.detail || "无法打开选择器");
+        if (pickingFile) {
+          if (result.path) applyAssetPath(select, result.path);
+          return;
+        }
+        if (!result.folder) return;
+        const paths = result.files[select.name];
+        if (!paths.length) {
+          showToast("所选文件夹中没有" + note.dataset.hint + "文件，已保留当前选择");
+          return;
+        }
+        const prefix = result.folder.endsWith(result.separator) ? result.folder : result.folder + result.separator;
+        const previous = select.value;
+        select.replaceChildren(new Option(defaultText, ""));
+        for (const relative of paths) select.add(new Option(relative, prefix + relative));
+        if (paths.length === 1) {
+          select.selectedIndex = 1;
+        } else if (previous && Array.from(select.options).some(option => option.value === previous)) {
+          select.value = previous;
+        } else {
+          const pending = new Option("请选择文件（" + paths.length + " 个可选）", "");
+          pending.disabled = true;
+          pending.dataset.pending = "true";
+          select.add(pending, 0);
+          select.selectedIndex = 0;
+        }
+        note.textContent = result.folder;
+        note.title = result.folder;
+        select.dispatchEvent(new Event("change"));
+        select.focus();
+      } catch (error) {
+        showToast(error.message || "无法打开文件夹选择器");
+      } finally {
+        browse.disabled = paste.disabled = file.disabled = false;
+      }
+    }
+    browse.addEventListener("click", openPicker);
+    file.addEventListener("click", openPicker);
+  }
+}
+
+function bindSovitsPresets() {
+  const picker = document.querySelector("#v2-preset");
+  const dialog = document.querySelector("#v2-preset-dialog");
+  const name = document.querySelector("#v2-preset-name");
+  const error = document.querySelector("#v2-preset-error");
+  const cancel = document.querySelector("#v2-preset-cancel");
+  const assets = ["gpt_weights", "sovits_weights", "ref_audio_path"];
+  const fields = [...assets, "ref_text", "prompt_lang", "text_lang"];
+  const current = () => Object.fromEntries(fields.map(key => [key, form.elements[key].value]));
+  let manual;
+  let applying = false;
+
+  function apply(config) {
+    applying = true;
+    try {
+      for (const key of assets) applyAssetPath(form.elements[key], config[key]);
+      for (const key of ["ref_text", "prompt_lang", "text_lang"]) form.elements[key].value = config[key];
+      updateReadiness();
+    } finally {
+      applying = false;
+    }
+  }
+
+  picker.addEventListener("change", () => {
+    if (picker.value) {
+      manual ??= current();
+      apply(JSON.parse(picker.selectedOptions[0].dataset.config));
+    } else if (manual) {
+      apply(manual);
+      manual = null;
+    }
+  });
+  for (const key of [...fields, "ref_audio"]) {
+    const control = form.elements[key];
+    control.addEventListener(key === "ref_text" ? "input" : "change", () => {
+      if (!applying && modeInput.value === "gpt_sovits_v2") {
+        picker.value = "";
+        manual = null;
+      }
+    });
+  }
+  document.querySelector("#v2-preset-save").addEventListener("click", () => {
+    if (assets.some(key => form.elements[key].selectedOptions[0]?.dataset.pending)) {
+      return showToast("请先选定权重和参考音频。");
+    }
+    if (!form.elements.ref_audio_path.value && !refAudioInput.files.length) return showToast("请先选择参考音频。");
+    if (!form.elements.ref_text.value.trim()) return showToast("请先填写参考逐字稿。");
+    name.value = "";
+    error.textContent = "";
+    dialog.showModal();
+    name.focus();
+  });
+  cancel.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("cancel", event => { if (cancel.disabled) event.preventDefault(); });
+  dialog.querySelector("form").addEventListener("submit", async event => {
+    event.preventDefault();
+    const submit = dialog.querySelector("button[type=submit]");
+    if (submit.disabled) return;
+    const config = current();
+    const data = new FormData();
+    data.set("name", name.value.trim());
+    for (const [key, value] of Object.entries(config)) data.set(key, value);
+    if (!config.ref_audio_path) data.set("ref_audio", refAudioInput.files[0]);
+    submit.disabled = cancel.disabled = true;
+    try {
+      const response = await fetch("/api/gpt-sovits/presets", {method: "POST", body: data});
+      const saved = await parseResponse(response);
+      if (!response.ok) throw new Error(typeof saved.detail === "string" ? saved.detail : "请检查预设名称和配置。");
+      const option = new Option(saved.name, saved.name);
+      option.dataset.config = JSON.stringify(saved);
+      picker.add(option);
+      manual ??= config;
+      picker.value = saved.name;
+      apply(saved);
+      dialog.close();
+      showToast("已保存 V2 预设「" + saved.name + "」");
+    } catch (exc) {
+      error.textContent = exc.message || "保存失败，请重试。";
+    } finally {
+      submit.disabled = cancel.disabled = false;
+    }
+  });
+}
+
 function bindEvents() {
+  bindAssetPickers();
+  bindSovitsPresets();
   let settingsReturnView = "studio";
+  let sovitsAudio = null;
+  let otherAudio = null;
+  function restoreUpload(file) {
+    const transfer = new DataTransfer();
+    if (file) transfer.items.add(file);
+    refAudioInput.files = transfer.files;
+  }
   const countInput = document.querySelector("#regeneration-count");
   document.querySelector("#open-settings").addEventListener("click", () => {
     countInput.value = String(regenerationCount);
@@ -180,6 +379,20 @@ function bindEvents() {
   });
   for (const card of modeCards) {
     card.addEventListener("click", () => {
+      const transcript = form.elements.ref_text;
+      if (modeInput.value !== card.dataset.modeValue) {
+        if (card.dataset.modeValue === "gpt_sovits_v2") {
+          otherAudio = refAudioInput.files[0];
+          restoreUpload(sovitsAudio);
+          otherTranscript = transcript.value;
+          transcript.value = sovitsTranscript;
+        } else if (modeInput.value === "gpt_sovits_v2") {
+          sovitsAudio = refAudioInput.files[0];
+          restoreUpload(otherAudio);
+          sovitsTranscript = transcript.value;
+          transcript.value = otherTranscript;
+        }
+      }
       modeInput.value = card.dataset.modeValue;
       updateModeUI();
       showView("studio");
@@ -280,7 +493,9 @@ async function generateAudio(data) {
       ? "Qwen3.5 正在根据描述与关键词生成情绪指令，随后将由 VoxCPM2 完成配音。首次使用需要下载模型，请保持页面开启。"
       : "Qwen3.5 正在自识别每行文本的情绪，随后将由 VoxCPM2 生成音频。首次使用需要下载模型，请保持页面开启。";
   } else {
-    message.textContent = "模型正在准备并生成音频。首次使用可能还需要下载权重，请保持页面开启。";
+    message.textContent = data.get("mode") === "gpt_sovits_v2"
+      ? "正在本机生成音频。首次使用需要下载 V2 权重和语言资源，请保持页面开启。"
+      : "模型正在准备并生成音频。首次使用可能还需要下载权重，请保持页面开启。";
   }
   emptyResults.hidden = true;
   clearResults.hidden = true;
@@ -625,6 +840,10 @@ function updateModeUI() {
   }
 
   voicePresetSelect.disabled = !cloneModes.includes(mode) || voicePresets.length === 0;
+  for (const field of form.querySelectorAll('[data-mode-group="gpt_sovits_v2"] input, [data-mode-group="gpt_sovits_v2"] select')) {
+    field.disabled = mode !== "gpt_sovits_v2";
+  }
+  form.elements.ref_text.readOnly = Boolean(selectedPreset);
   updatePresetNote(selectedPreset);
 
   const styleField = form.elements.emotion_instruction;
@@ -665,7 +884,10 @@ function updatePresetNote(selectedPreset) {
 
 function updateUploadState() {
   const selectedPreset = cloneModes.includes(modeInput.value) ? getSelectedVoicePreset() : null;
-  refAudioInput.disabled = Boolean(selectedPreset);
+  const reference = form.elements.ref_audio_path;
+  const usingLocalPath = modeInput.value === "gpt_sovits_v2" && (reference.value !== "" || reference.required);
+  refAudioInput.disabled = Boolean(selectedPreset) || usingLocalPath;
+  uploadField.hidden = refAudioInput.disabled;
   uploadField.classList.toggle("has-file", Boolean(selectedPreset) || refAudioInput.files.length > 0);
   uploadField.classList.toggle("is-disabled", Boolean(selectedPreset));
 

@@ -6,9 +6,12 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115.0",
+    "gpt-sovits-cpufast==0.1.0",
+    "g2pw==0.1.2",
     "jinja2>=3.1.4",
     "llama-cpp-python>=0.3.17,<0.4.0",
     "python-multipart>=0.0.12",
+    "comtypes>=1.4.8,<2; sys_platform == 'win32'",
     "qwen-tts>=0.1.0",
     "soundfile>=0.12.1",
     "torch==2.10.0",
@@ -48,3 +51,15 @@ explicit = true
 torch = { index = "pytorch-cu130" }
 torchaudio = { index = "pytorch-cu130" }
 llama-cpp-python = { index = "llama-cpp-python-vulkan" }
+
+# The upstream wheel also publishes standalone Gradio/FastAPI launchers. Only
+# resolve the libraries used by its V2 inference and language frontends.
+[[tool.uv.dependency-metadata]]
+name = "gpt-sovits-cpufast"
+version = "0.1.0"
+requires-dist = [
+    "av", "einops", "fast-langdetect>=0.3.1,<0.4", "g2p-en", "g2pk2",
+    "jieba-fast", "ko-pron", "nltk", "numpy", "packaging", "pyopenjtalk-plus",
+    "pypinyin", "pyyaml", "split-lang", "tokenizers", "ToJyutping", "torch", "tqdm",
+    "wordsegment", "python-mecab-ko; sys_platform != 'win32'", "eunjeon; sys_platform == 'win32'",
+]

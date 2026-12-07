@@ -141,7 +141,8 @@ def resolve_huggingface_model(model_id_or_path: str) -> str:
     ) from last_error
 
 
-def resolve_huggingface_file(repo_id: str, filename: str) -> str:
+def resolve_huggingface_file(repo_id: str, filename: str, *, revision: str | None = None,
+                             local_dir: Path | None = None) -> str:
     """Return one cached Hub file, downloading only that file when needed."""
     settings = configure_huggingface_downloads()
     from huggingface_hub import hf_hub_download
@@ -170,6 +171,8 @@ def resolve_huggingface_file(repo_id: str, filename: str) -> str:
                 file_path = hf_hub_download(
                     repo_id=repo_id,
                     filename=filename,
+                    **({"revision": revision} if revision else {}),
+                    **({"local_dir": local_dir} if local_dir else {}),
                     endpoint=endpoint,
                     etag_timeout=settings.etag_timeout,
                     local_files_only=settings.offline,
@@ -215,7 +218,7 @@ def resolve_huggingface_file(repo_id: str, filename: str) -> str:
     raise RuntimeError(
         f"模型文件下载失败（仓库：{repo_id}；文件：{filename}；"
         f"已尝试端点：{attempted_endpoints}；每个端点最多 {settings.retries} 次）。"
-        "请检查网络，或通过 QWEN_EMOTION_MODEL_PATH 指定本地 GGUF 文件。"
+        "请检查网络或 Hugging Face 缓存。"
     ) from last_error
 
 

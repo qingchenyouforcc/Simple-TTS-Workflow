@@ -1,3 +1,19 @@
+{% macro asset_picker(name, label, default, hint) %}
+<div class="v2-asset field" data-asset="{{ name }}">
+  <div class="v2-asset-label">
+    <label class="field-label" for="file-{{ name }}">{{ label }}</label>
+    <span class="asset-actions">
+      <button type="button" class="path-action" data-folder aria-label="选择{{ label }}文件夹">选文件夹</button>
+      <button type="button" class="path-action" data-paste>输入路径</button>
+    </span>
+  </div>
+  <div class="v2-asset-controls">
+    <span class="select-wrap"><select name="{{ name }}" id="file-{{ name }}"><option value="">{{ default }}</option></select></span>
+    <button type="button" class="secondary-button" data-file aria-label="选择{{ label }}文件">选文件…</button>
+  </div>
+  <small class="asset-note" role="status" data-hint="{{ hint }}"></small>
+</div>
+{% endmacro %}
 <!doctype html>
 <html lang="zh-CN">
   <head>
@@ -7,7 +23,7 @@
     <meta name="theme-color" content="#173b35" />
     <title>Simple TTS Workflow · Voice Studio</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23173b35'/%3E%3Cpath d='M18 26v12M25 18v28M32 23v18M39 14v36M46 26v12' stroke='%23fff7eb' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/static/styles.css?v=20261116-settings-page-1" />
+    <link rel="stylesheet" href="/static/styles.css?v=20261207-v2-presets" />
   </head>
   <body>
     <div class="ambient ambient-one" aria-hidden="true"></div>
@@ -37,6 +53,9 @@
             </button>
             <button class="nav-item" type="button" data-mode-value="clone">
               <span class="nav-icon" aria-hidden="true">◉</span><span class="nav-copy"><strong>参考音频克隆</strong><small>Qwen3-TTS</small></span>
+            </button>
+            <button class="nav-item" type="button" data-mode-value="gpt_sovits_v2">
+              <span class="nav-icon" aria-hidden="true">≈</span><span class="nav-copy"><strong>跨语言克隆</strong><small>GPT-SoVITS V2</small></span>
             </button>
           </div>
           <div class="nav-group">
@@ -104,10 +123,31 @@
               </div>
             </div>
 
+            <div class="field-section" data-mode-group="gpt_sovits_v2" hidden>
+              <label class="field-label" for="v2-preset">V2 自定义预设</label>
+              <div class="v2-asset-controls">
+                <span class="select-wrap"><select id="v2-preset">
+                  <option value="">手动配置</option>
+                  {% for preset in sovits_presets %}
+                  <option value="{{ preset.name }}" data-config="{{ preset|tojson|forceescape }}">{{ preset.name }}</option>
+                  {% endfor %}
+                </select></span>
+                <button type="button" class="secondary-button" id="v2-preset-save">保存为预设…</button>
+              </div>
+            </div>
+            <div class="field-section" data-mode-group="gpt_sovits_v2" hidden>
+              <div class="subheading"><h3>V2 模型权重</h3></div>
+              {{ asset_picker("gpt_weights", "GPT 权重 · .ckpt", "内置 GPT 权重", ".ckpt") }}
+              {{ asset_picker("sovits_weights", "SoVITS 权重 · .pth", "内置 SoVITS 权重", ".pth") }}
+            </div>
             <div class="field-section" data-mode-group="reference_audio">
               <div class="subheading">
                 <h3>声音来源</h3>
-                <span>选择预设或上传音频</span>
+                <span data-mode-group="voice_preset">选择预设或上传音频</span>
+                <span data-mode-group="gpt_sovits_v2" hidden>3–10 秒</span>
+              </div>
+              <div data-mode-group="gpt_sovits_v2" hidden>
+                {{ asset_picker("ref_audio_path", "参考音频", "上传音频文件", "音频") }}
               </div>
 
               <label class="field" data-mode-group="voice_preset">
@@ -126,7 +166,7 @@
                   name="ref_audio"
                   type="file"
                   accept="audio/*"
-                  data-required-when="vox_controllable_clone scene_dubbing vox_hifi_clone clone"
+                  data-required-when="vox_controllable_clone scene_dubbing vox_hifi_clone clone gpt_sovits_v2"
                 />
                 <span class="upload-icon" aria-hidden="true">↥</span>
                 <span class="upload-copy">
@@ -142,13 +182,23 @@
                 <h3>参考文本</h3>
                 <span>请与音频内容逐字对应</span>
               </div>
+              <label class="field language-field" data-mode-group="gpt_sovits_v2" hidden>
+                <span class="field-label">参考音频语言</span>
+                <span class="select-wrap">
+                  <select name="prompt_lang">
+                    {% for code, language in gpt_sovits_languages.items() %}
+                    <option value="{{ code }}">{{ language }}</option>
+                    {% endfor %}
+                  </select>
+                </span>
+              </label>
               <label class="field">
                 <span class="field-label">音频中实际说出的内容 <b>必填</b></span>
                 <textarea
                   name="ref_text"
                   rows="4"
                   placeholder="粘贴参考音频的逐字稿…"
-                  data-required-when="vox_hifi_clone clone"
+                  data-required-when="vox_hifi_clone clone gpt_sovits_v2"
                 ></textarea>
               </label>
             </div>
@@ -276,7 +326,17 @@
             </label>
 
             <div class="composer-options">
-              <label class="field language-field">
+              <label class="field language-field" data-mode-group="gpt_sovits_v2" hidden>
+                <span class="field-label">目标文本语言</span>
+                <span class="select-wrap">
+                  <select name="text_lang">
+                    {% for code, language in gpt_sovits_languages.items() %}
+                    <option value="{{ code }}">{{ language }}</option>
+                    {% endfor %}
+                  </select>
+                </span>
+              </label>
+              <label class="field language-field" data-mode-group="general_language">
                 <span class="field-label">语言</span>
                 <span class="select-wrap">
                   <select name="language">
@@ -391,9 +451,34 @@
       </div>
     </div>
 
+    <dialog id="asset-path-dialog">
+      <form method="dialog">
+        <label class="field">
+          <span class="field-label" id="asset-path-label">本机文件路径</span>
+          <input id="asset-path-value" type="text" autocomplete="off" />
+        </label>
+        <div class="asset-path-actions">
+          <button class="secondary-button" value="cancel" type="button" id="asset-path-cancel">取消</button>
+          <button class="secondary-button" value="apply">使用此路径</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="v2-preset-dialog" aria-labelledby="v2-preset-name-label">
+      <form>
+        <label class="field">
+          <span class="field-label" id="v2-preset-name-label">V2 预设名称</span>
+          <input id="v2-preset-name" type="text" maxlength="80" required autocomplete="off" />
+        </label>
+        <p class="field-help" role="status" id="v2-preset-error"></p>
+        <div class="asset-path-actions">
+          <button type="button" class="secondary-button" id="v2-preset-cancel">取消</button>
+          <button type="submit" class="secondary-button">保存</button>
+        </div>
+      </form>
+    </dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script src="/static/results-storage.js?v=1"></script>
-    <script src="/static/app.js?v=20261207-batch-output-3"></script>
+    <script src="/static/app.js?v=20261207-v2-presets"></script>
   </body>
 </html>

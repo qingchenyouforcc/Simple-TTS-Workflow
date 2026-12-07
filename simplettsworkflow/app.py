@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import json
+import os
 import shutil
 import time
 from datetime import datetime
@@ -12,15 +13,20 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from .candidates import CandidateStore
+from . import sovits_presets
+from .folder_picker import ASSET_TYPES, choose_asset, choose_folder, folder_files
+from .gpt_sovits import LANGUAGES as GPT_SOVITS_LANGUAGES, local_file
 
 from .emotion import AssistedSceneInput, EmotionAnalysis, parse_assisted_scene_blocks
 from .logging_config import configure_application_logging
 from .settings import BASE_DIR, OUTPUT_DIR, ROLE_DIR, UPLOAD_DIR
 from .tts import (
     MODE_CLONE,
+    MODE_GPT_SOVITS_V2,
     MODE_SCENE_DUBBING,
     MODE_VOX_CONTROLLABLE_CLONE,
     MODE_VOX_DESIGN,
@@ -40,6 +46,7 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="Simple Qwen3-TTS Workflow")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 service = QwenTTSService()
+SOVITS_PRESET_DIR = BASE_DIR / ".local-state" / "gpt-sovits-v2-presets"
 candidate_store = CandidateStore(OUTPUT_DIR, BASE_DIR / ".local-state" / "candidate-key")
 
 
@@ -92,7 +99,10 @@ async def log_http_request(request: Request, call_next):
 
 @app.get("/")
 async def index(request: Request):
-    return templates.TemplateResponse(request, "index.html")
+    return templates.TemplateResponse(request, "index.html", {
+        "gpt_sovits_languages": GPT_SOVITS_LANGUAGES,
+        "sovits_presets": sovits_presets.list_presets(SOVITS_PRESET_DIR),
+    })
 
 
 @app.get("/api/voice-presets")
@@ -106,6 +116,53 @@ async def voice_presets():
     return JSONResponse({"presets": [preset.to_response() for preset in presets]})
 
 
+@app.post("/api/gpt-sovits/presets", status_code=201)
+def save_sovits_preset(name: str = Form(...), ref_text: str = Form(...),
+                       gpt_weights: str = Form(""), sovits_weights: str = Form(""),
+                       ref_audio_path: str = Form(""), ref_audio: UploadFile | None = File(None),
+                       prompt_lang: str = Form("auto"), text_lang: str = Form("auto")):
+    try:
+        return sovits_presets.save_preset(SOVITS_PRESET_DIR, name, gpt_weights, sovits_weights,
+                                         ref_audio_path, ref_audio, ref_text, prompt_lang, text_lang)
+    except FileExistsError as exc:
+        raise HTTPException(409, "已有同名 V2 预设，请使用其他名称。") from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+def _check_local_picker(request: Request):
+    if (not request.client or request.client.host not in {"127.0.0.1", "::1"}
+            or request.url.hostname not in {"localhost", "127.0.0.1", "::1"}
+            or request.headers.get("X-Folder-Picker") != "1"):
+        raise HTTPException(403, "请在运行工作台的本机打开文件夹选择器。")
+
+
+@app.post("/api/gpt-sovits/file/{asset}")
+def select_sovits_file(request: Request, asset: str):
+    _check_local_picker(request)
+    if asset not in ASSET_TYPES:
+        raise HTTPException(400, "未知的文件类型。")
+    try:
+        path = choose_asset(asset)
+        return {"path": str(path) if path else None}
+    except Exception as exc:
+        logger.exception("Failed to open local file picker")
+        raise HTTPException(500, "无法打开本机文件选择器，请检查桌面会话或手动填写路径。") from exc
+
+
+@app.post("/api/gpt-sovits/folder")
+def select_sovits_folder(request: Request):
+    _check_local_picker(request)
+    try:
+        folder = choose_folder()
+        if folder is None:
+            return {"folder": None}
+        return {"folder": str(folder), "separator": os.sep, "files": folder_files(folder)}
+    except Exception as exc:
+        logger.exception("Failed to open local folder picker")
+        raise HTTPException(500, "无法打开或读取本机文件夹，请检查桌面会话或手动填写路径。") from exc
+
+
 @app.post("/api/generate")
 async def generate(
     ref_audio: UploadFile | None = File(None),
@@ -115,6 +172,11 @@ async def generate(
     ref_text: str = Form(""),
     texts: str = Form(""),
     language: str = Form("Auto"),
+    text_lang: str = Form("auto"),
+    prompt_lang: str = Form("auto"),
+    gpt_weights: str = Form(""),
+    sovits_weights: str = Form(""),
+    ref_audio_path_input: str = Form("", alias="ref_audio_path"),
     emotion_instruction: str = Form(""),
     design_ref_text: str = Form(""),
     cfg_value: float = Form(2.0),
@@ -252,6 +314,20 @@ async def generate(
                 inference_timesteps=inference_timesteps,
                 normalize=normalize,
                 denoise=denoise,
+            )
+        elif mode == MODE_GPT_SOVITS_V2:
+            if voice_preset.strip():
+                raise ValueError("GPT-SoVITS V2 请单独指定参考音频和逐字稿。")
+            gpt = local_file(gpt_weights, (".ckpt",))
+            sovits = local_file(sovits_weights, (".pth",))
+            ref_audio_path = local_file(ref_audio_path_input, (".wav", ".flac", ".mp3", ".ogg", ".m4a", ".aac"))
+            if ref_audio_path is None:
+                ref_audio_path, ref_text = _resolve_reference_material(ref_audio, ref_text, None)
+            elif ref_audio and ref_audio.filename:
+                raise ValueError("参考音频请选择本地路径或上传文件其中一种。")
+            result = await run_in_threadpool(
+                service.generate_gpt_sovits_v2, ref_audio_path=ref_audio_path, ref_text=ref_text,
+                texts=lines, text_lang=text_lang, prompt_lang=prompt_lang, gpt=gpt, sovits=sovits,
             )
         elif mode == MODE_CLONE:
             ref_audio_path, resolved_ref_text = _resolve_reference_material(ref_audio, ref_text, preset)
