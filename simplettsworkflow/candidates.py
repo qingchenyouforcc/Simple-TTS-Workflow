@@ -3,7 +3,10 @@
 import hashlib
 import hmac
 import json
+import logging
 import secrets
+import shutil
+from dataclasses import replace
 from pathlib import Path
 from threading import Lock
 
@@ -37,6 +40,65 @@ class CandidateStore:
         if not path.is_relative_to(self.root) or path.suffix != ".wav":
             raise ValueError("无效的候选音频路径。")
         return path
+
+    def collect_generation(self, result, directory, line_numbers):
+        """Publish a retry into its batch before retiring the staging files."""
+        with self._lock:
+            metadata_path = directory / "metadata.json"
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            stage = Path(result.output_dir)
+            published = []
+            reference_target = None
+            analyses = {entry.index: vars(entry) for entry in result.emotion_analyses}
+            index = max((entry["index"] for entry in metadata["items"]), default=0)
+            try:
+                for item, line in zip(result.items, line_numbers, strict=True):
+                    counters = metadata.setdefault("next_versions", {})
+                    version = counters.get(str(line), 2)
+                    while True:
+                        destination = directory / f"line_{line:03}_v{version}.wav"
+                        try:
+                            with destination.open('xb') as output:
+                                try:
+                                    with Path(item.path).open('rb') as source:
+                                        shutil.copyfileobj(source, output)
+                                except Exception:
+                                    output.close()
+                                    destination.unlink()
+                                    raise
+                            break
+                        except FileExistsError:
+                            version += 1
+                    counters[str(line)] = version + 1
+                    published.append(replace(item, filename=destination.name, path=str(destination),
+                                             url=f"/outputs/{directory.name}/{destination.name}"))
+                    index += 1
+                    metadata["items"].append(dict(vars(published[-1]), index=index, line_index=line))
+                    if item.index in analyses:
+                        metadata.setdefault("emotion_analyses", []).append(dict(analyses[item.index], index=index))
+                reference = stage / "design_reference.wav"
+                if reference.is_file():
+                    reference_target = directory / f"design_reference_{secrets.token_hex(12)}.wav"
+                    reference.replace(reference_target)
+                    for entry in metadata["items"][-len(published):]:
+                        entry["reference_audio"] = str(reference_target)
+                temporary = metadata_path.with_suffix(".json.tmp")
+                temporary.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+                temporary.replace(metadata_path)
+            except Exception:
+                if reference_target is not None and reference_target.is_file():
+                    reference_target.replace(stage / "design_reference.wav")
+                for item in published:
+                    Path(item.path).unlink()
+                raise
+            try:
+                for item in result.items:
+                    Path(item.path).unlink()
+                (stage / "metadata.json").unlink()
+                stage.rmdir()
+            except OSError:
+                logging.getLogger(__name__).warning("Published batch, could not clean staging directory %s", stage, exc_info=True)
+            return replace(result, output_dir=str(directory), items=published)
 
     def retain(self, groups: list[dict]) -> int:
         with self._lock:

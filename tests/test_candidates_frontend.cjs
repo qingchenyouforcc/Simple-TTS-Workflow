@@ -155,3 +155,17 @@ test('retaining choices submits exact discard IDs and only prunes after success'
   assert.equal(group.selected, 0);
   assert.equal(c.generationInProgress, false);
 });
+
+test('retry stays in the original batch after replacing the first line', async () => {
+  const c = harness();
+  const data = new FormData();
+  data.set('texts', 'first');
+  c.fetch = async () => ({ok: true, payload: {
+    items: [{index: 1, candidate_id: 'original'}], output_dir: 'original-dir',
+  }});
+  await c.generateAudio(data);
+  c.resultGroups[0].versions[0].item.candidate_id = 'replacement';
+  const retry = c.regenerationData(c.lastGenerationData, c.resultGroups);
+  assert.equal(retry.get('batch_candidate'), 'original');
+  assert.equal(retry.get('batch_lines'), '[1]');
+});

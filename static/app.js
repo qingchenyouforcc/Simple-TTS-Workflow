@@ -118,6 +118,27 @@ async function restoreSavedResults() {
       for (const [key, value] of snapshot.generationEntries) data.append(key, value);
       lastGenerationData = data;
       resultGroups = snapshot.groups;
+      const versions = resultGroups.flatMap(group => group.versions);
+      if (new Set(versions.map(version => version.outputDir)).size > 1) {
+        try {
+          const original = versions.reduce((earliest, version) =>
+            version.outputDir < earliest.outputDir ? version : earliest);
+          if (!data.has("batch_candidate") && original.item.candidate_id) {
+            data.set("batch_candidate", original.item.candidate_id);
+          }
+          const url = original.item.url.replace(/[^/]+$/, "metadata.json");
+          const metadata = await (await fetch(url, { cache: "no-store" })).json();
+          for (const version of versions) {
+            const moved = metadata.items.find(item => item.previous_url === version.item.url);
+            if (moved) {
+              version.item = { ...version.item, ...moved };
+              version.outputDir = original.outputDir;
+            }
+          }
+        } catch { /* Existing links are available offline. */ }
+      }
+      const firstId = resultGroups[0]?.versions[0]?.item?.candidate_id;
+      if (!data.has("batch_candidate") && firstId) data.set("batch_candidate", firstId);
       renderResultGroups();
       renderCandidateSummary();
       emptyResults.hidden = true;
@@ -281,6 +302,7 @@ async function generateAudio(data) {
       throw new Error("返回的音频条数与本次结果不一致，请重试。");
     }
     if (!appending) {
+      if (payload.items[0]?.candidate_id) data.set("batch_candidate", payload.items[0].candidate_id);
       resultGroups = payload.items.map((item, index) => ({
         index: item.index, input: getSingleInput(data, index), versions: [], selected: 0,
       }));
@@ -421,6 +443,11 @@ async function regenerateOne(group) {
 function regenerationData(data, groups) {
   const copy = new FormData();
   for (const [key, value] of data.entries()) copy.append(key, value);
+  const anchor = data.get("batch_candidate") || resultGroups[0]?.versions[0]?.item?.candidate_id;
+  if (anchor) {
+    copy.set("batch_candidate", anchor);
+    copy.set("batch_lines", JSON.stringify(groups.map(group => group.index)));
+  }
   copy.delete("scene_analyses");
   if (data.get("mode") === "scene_dubbing") {
     const analyses = groups.map((group) => {

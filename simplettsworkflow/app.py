@@ -122,6 +122,8 @@ async def generate(
     normalize: bool = Form(False),
     denoise: bool = Form(False),
     scene_analyses: str = Form(""),
+    batch_candidate: str = Form(""),
+    batch_lines: str = Form(""),
 ):
     request_started_at = time.perf_counter()
     assisted_inputs: list[AssistedSceneInput] | None = None
@@ -150,6 +152,18 @@ async def generate(
         lines = split_text_lines(texts)
     if not lines:
         raise HTTPException(status_code=400, detail="At least one target text line is required.")
+
+    batch_dir = None
+    if batch_candidate:
+        try:
+            batch_dir = candidate_store.resolve(batch_candidate).parent
+            line_numbers = json.loads(batch_lines)
+            if (not isinstance(line_numbers, list) or len(line_numbers) != len(lines)
+                    or any(type(n) is not int or n < 1 for n in line_numbers)
+                    or not (batch_dir / "metadata.json").is_file()):
+                raise ValueError("无效的批次或台词编号。")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     reused_analyses = None
     if scene_analyses:
@@ -263,6 +277,8 @@ async def generate(
             )
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported generation mode: {mode}")
+        if batch_dir is not None:
+            result = candidate_store.collect_generation(result, batch_dir, line_numbers)
     except HTTPException:
         raise
     except ValueError as exc:

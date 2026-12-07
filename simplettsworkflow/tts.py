@@ -645,12 +645,13 @@ class QwenTTSService:
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         output_run_dir = self.output_dir / timestamp
         counter = 1
-        while output_run_dir.exists():
-            output_run_dir = self.output_dir / f"{timestamp}-{counter:02}"
-            counter += 1
-
-        # All generated audio and metadata stay under the project output folder.
-        output_run_dir.mkdir(parents=True, exist_ok=False)
+        while True:
+            try:
+                output_run_dir.mkdir(parents=True, exist_ok=False)
+                break
+            except FileExistsError:
+                output_run_dir = self.output_dir / f"{timestamp}-{counter:02}"
+                counter += 1
         logger.info("Created output directory: %s", output_run_dir)
         return output_run_dir
 

@@ -55,6 +55,29 @@ class CandidateStoreTests(unittest.TestCase):
             self.store.retain([{"selected": missing, "discard": [token]}])
         self.assertTrue(self.paths[0].exists())
 
+    def test_retry_after_discard_keeps_old_candidate_id_retired(self):
+        from simplettsworkflow.tts import GeneratedAudio, GenerationResult
+
+        original = self.paths[0]
+        def retry():
+            stage = self.root / "stage"
+            stage.mkdir()
+            audio = stage / "line_001.wav"
+            audio.write_bytes(b"retry")
+            (stage / "metadata.json").write_text("{}")
+            item = GeneratedAudio(1, "text", audio.name, str(audio), "")
+            return self.store.collect_generation(
+                GenerationResult(str(stage), [item]), original.parent, [1]
+            ).items[0]
+
+        discarded = self.store.token(retry().path)
+        selection = [{"selected": self.store.token(str(original)), "discard": [discarded]}]
+        self.store.retain(selection)
+        latest = retry()
+        self.store.retain(selection)
+        self.assertTrue(Path(latest.path).is_file())
+        self.assertNotEqual(discarded, self.store.token(latest.path))
+
     def test_token_cannot_be_retargeted_or_used_outside_root(self):
         token = self.store.token(str(self.paths[0]))
         with self.assertRaises(ValueError):
