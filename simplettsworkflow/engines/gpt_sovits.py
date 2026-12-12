@@ -18,7 +18,7 @@ import soundfile as sf
 from filelock import FileLock
 
 from .model_download import resolve_huggingface_file
-from .settings import BASE_DIR
+from ..settings import BASE_DIR
 
 
 LANGUAGES = {"auto": "自动识别", "zh": "中文", "yue": "粤语", "en": "English", "ja": "日本語", "ko": "한국어"}

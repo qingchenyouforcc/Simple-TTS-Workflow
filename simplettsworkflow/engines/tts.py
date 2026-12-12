@@ -6,7 +6,7 @@ import os
 import shutil
 import time
 from importlib.util import find_spec
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -17,7 +17,8 @@ from . import gpt_sovits
 
 from .emotion import AssistedSceneInput, EmotionAnalysis, EmotionAnalyzer
 from .model_download import resolve_huggingface_model
-from .settings import MODEL_ID, OUTPUT_DIR, VOICE_DESIGN_MODEL_ID, VOXCPM_MODEL_ID
+from ..outputs.paths import RoleOutput, audio_url
+from ..settings import MODEL_ID, OUTPUT_DIR, VOICE_DESIGN_MODEL_ID, VOXCPM_MODEL_ID
 
 
 logger = logging.getLogger(__name__)
@@ -332,6 +333,7 @@ class QwenTTSService:
         texts: list[str],
         scene_dubbing_mode: str = SCENE_DUBBING_MODE_AUTO,
         assisted_inputs: list[AssistedSceneInput] | None = None,
+        role_output: RoleOutput | None = None,
         reused_analyses: list[EmotionAnalysis] | None = None,
         cfg_value: float = 2.0,
         inference_timesteps: int = 10,
@@ -378,11 +380,10 @@ class QwenTTSService:
         )
 
         model = self._load_voxcpm_model()
-        output_run_dir = self._create_output_run_dir()
         sample_rate = int(model.tts_model.sample_rate)
         logger.info(
             "Scene dubbing generation started: mode=%s items=%s ref_audio=%s cfg=%s steps=%s "
-            "normalize=%s denoise=%s output_dir=%s",
+            "normalize=%s denoise=%s",
             scene_dubbing_mode,
             len(clean_texts),
             ref_audio_path,
@@ -390,7 +391,6 @@ class QwenTTSService:
             inference_timesteps,
             normalize,
             denoise,
-            output_run_dir,
         )
 
         wavs = []
@@ -420,7 +420,12 @@ class QwenTTSService:
                 len(wav),
             )
 
+        output_run_dir = role_output.create(self.output_dir) if role_output else self._create_output_run_dir()
         items = self._write_audio_items(output_run_dir, clean_texts, wavs, sample_rate)
+        params = _vox_generation_params(cfg_value, inference_timesteps, normalize, denoise)
+        if role_output:
+            params["role_name"] = role_output.name
+            items = [replace(item, url=audio_url(self.output_dir, Path(item.path))) for item in items]
         self._write_metadata(
             output_run_dir=output_run_dir,
             engine=ENGINE_VOXCPM,
@@ -431,7 +436,7 @@ class QwenTTSService:
             language="Auto",
             style_instruction=None,
             items=items,
-            generation_params=_vox_generation_params(cfg_value, inference_timesteps, normalize, denoise),
+            generation_params=params,
             emotion_analyses=analyses,
             emotion_analysis_model=self.emotion_analyzer.model_id,
             scene_dubbing_mode=scene_dubbing_mode,

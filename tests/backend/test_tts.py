@@ -3,12 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from simplettsworkflow.tts import (
+from simplettsworkflow.engines.tts import (
     QwenTTSService,
     SCENE_DUBBING_MODE_ASSISTED,
     split_text_lines,
 )
-from simplettsworkflow.emotion import AssistedSceneInput, EmotionAnalysis
+from simplettsworkflow.engines.emotion import AssistedSceneInput, EmotionAnalysis
 
 
 class FakeModel:
@@ -59,7 +59,7 @@ def test_generate_voice_clone_writes_output_and_metadata(monkeypatch, tmp_path: 
     writes = []
     service = QwenTTSService(output_dir=tmp_path)
     monkeypatch.setattr(service, "_load_clone_model", lambda: fake_model)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: writes.append((path, wav, sr)))
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: writes.append((path, wav, sr)))
 
     result = service.generate_voice_clone(
         ref_audio_path=tmp_path / "ref.wav",
@@ -85,7 +85,7 @@ def test_generate_voice_design_uses_instruct(monkeypatch, tmp_path: Path) -> Non
     fake_model = FakeModel()
     service = QwenTTSService(output_dir=tmp_path)
     monkeypatch.setattr(service, "_load_voice_design_model", lambda: fake_model)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: None)
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: None)
 
     result = service.generate_voice_design(
         texts=["hello", "world"],
@@ -105,7 +105,7 @@ def test_generate_voice_design_then_clone_reuses_designed_reference(monkeypatch,
     service = QwenTTSService(output_dir=tmp_path)
     monkeypatch.setattr(service, "_load_voice_design_model", lambda: design_model)
     monkeypatch.setattr(service, "_load_clone_model", lambda: clone_model)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: writes.append((path, wav, sr)))
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: writes.append((path, wav, sr)))
 
     result = service.generate_voice_design_then_clone(
         texts=["target one", "target two"],
@@ -130,7 +130,7 @@ def test_vox_controllable_clone_wraps_style_and_reference(monkeypatch, tmp_path:
     writes = []
     service = QwenTTSService(output_dir=tmp_path)
     monkeypatch.setattr(service, "_load_voxcpm_model", lambda: fake_model)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: writes.append((path, wav, sr)))
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: writes.append((path, wav, sr)))
 
     result = service.generate_vox_controllable_clone(
         ref_audio_path=tmp_path / "voice.wav",
@@ -154,7 +154,7 @@ def test_vox_controllable_clone_without_style_does_not_add_empty_prefix(monkeypa
     fake_model = FakeVoxModel()
     service = QwenTTSService(output_dir=tmp_path)
     monkeypatch.setattr(service, "_load_voxcpm_model", lambda: fake_model)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: None)
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: None)
 
     service.generate_vox_controllable_clone(
         ref_audio_path=tmp_path / "voice.wav",
@@ -169,7 +169,7 @@ def test_vox_design_does_not_pass_reference_audio(monkeypatch, tmp_path: Path) -
     fake_model = FakeVoxModel()
     service = QwenTTSService(output_dir=tmp_path)
     monkeypatch.setattr(service, "_load_voxcpm_model", lambda: fake_model)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: None)
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: None)
 
     service.generate_vox_design(texts=["hello"], style_instruction="warm voice")
 
@@ -181,7 +181,7 @@ def test_vox_hifi_clone_uses_prompt_text_without_style_prefix(monkeypatch, tmp_p
     fake_model = FakeVoxModel()
     service = QwenTTSService(output_dir=tmp_path)
     monkeypatch.setattr(service, "_load_voxcpm_model", lambda: fake_model)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: None)
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: None)
 
     service.generate_vox_hifi_clone(
         ref_audio_path=tmp_path / "voice.wav",
@@ -209,7 +209,7 @@ def test_load_voxcpm_model_does_not_pass_device(monkeypatch, tmp_path: Path) -> 
 
     monkeypatch.setenv("VOXCPM_DEVICE", "cuda:0")
     monkeypatch.setattr(
-        "simplettsworkflow.tts.resolve_huggingface_model",
+        "simplettsworkflow.engines.tts.resolve_huggingface_model",
         lambda model_id: resolve_calls.append(model_id) or str(tmp_path / "cached-vox"),
     )
     monkeypatch.setattr("voxcpm.VoxCPM", FakeVoxCPM)
@@ -235,7 +235,7 @@ def test_load_qwen_model_uses_downloaded_snapshot(monkeypatch, tmp_path: Path) -
 
     monkeypatch.setenv("QWEN_TTS_DEVICE", "cpu")
     monkeypatch.setattr(
-        "simplettsworkflow.tts.resolve_huggingface_model",
+        "simplettsworkflow.engines.tts.resolve_huggingface_model",
         lambda model_id: str(tmp_path / "cached-snapshot"),
     )
     monkeypatch.setattr("qwen_tts.Qwen3TTSModel", FakeQwen3TTSModel)
@@ -269,7 +269,7 @@ def test_scene_dubbing_analyzes_before_loading_vox_and_writes_metadata(monkeypat
         return fake_model
 
     monkeypatch.setattr(service, "_load_voxcpm_model", load_vox)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: None)
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: None)
 
     result = service.generate_scene_dubbing(
         ref_audio_path=tmp_path / "voice.wav",
@@ -310,7 +310,7 @@ def test_scene_regeneration_reuses_instruction_without_loading_analyzer(monkeypa
     model = FakeVoxModel()
     service = QwenTTSService(output_dir=tmp_path, emotion_analyzer=ForbiddenAnalyzer())
     monkeypatch.setattr(service, "_load_voxcpm_model", lambda: model)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda *args: None)
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda *args: None)
     instruction = "情绪：惊恐；强度：高；语速：极快；音高：高；音量：爆发；节奏与停顿：短促"
     analysis = EmotionAnalysis(index=1, text="Ow!", instruction=instruction)
     for _ in range(3):
@@ -387,7 +387,7 @@ def test_assisted_scene_dubbing_uses_guidance_and_writes_mode_metadata(
         return fake_model
 
     monkeypatch.setattr(service, "_load_voxcpm_model", load_vox)
-    monkeypatch.setattr("simplettsworkflow.tts.sf.write", lambda path, wav, sr: None)
+    monkeypatch.setattr("simplettsworkflow.engines.tts.sf.write", lambda path, wav, sr: None)
 
     result = service.generate_scene_dubbing(
         ref_audio_path=tmp_path / "voice.wav",

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from simplettsworkflow.voice_presets import load_voice_presets
+from simplettsworkflow.presets.voice import load_voice_presets
 
 
 def test_load_voice_presets_parses_valid_configs(tmp_path: Path) -> None:

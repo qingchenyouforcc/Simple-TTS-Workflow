@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from simplettsworkflow.emotion import (
+from simplettsworkflow.engines.emotion import (
     AssistedSceneInput,
     EmotionAnalyzer,
     RESPONSE_FORMAT,

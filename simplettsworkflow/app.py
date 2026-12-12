@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import json
 import os
 import shutil
 import time
@@ -16,29 +15,25 @@ from starlette.requests import Request
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from .candidates import CandidateStore
-from . import sovits_presets
-from .folder_picker import ASSET_TYPES, choose_asset, choose_folder, folder_files
-from .gpt_sovits import LANGUAGES as GPT_SOVITS_LANGUAGES, local_file
+from .outputs.paths import RoleOutput
+from .outputs.routes import output_router
+from .generation.candidates import CandidateStore
+from .presets import sovits as sovits_presets
+from .desktop.folder_picker import ASSET_TYPES, choose_asset, choose_folder, folder_files
+from .engines.gpt_sovits import LANGUAGES as GPT_SOVITS_LANGUAGES, local_file
 
-from .emotion import AssistedSceneInput, EmotionAnalysis, parse_assisted_scene_blocks
+from .generation.dispatch import GenerationJob, REFERENCE_MODES, TRANSCRIPT_MODES
+from .generation.inputs import parse_reused_analyses, parse_targets, resolve_batch
 from .logging_config import configure_application_logging
 from .settings import BASE_DIR, OUTPUT_DIR, ROLE_DIR, UPLOAD_DIR
-from .tts import (
-    MODE_CLONE,
+from .engines.tts import (
     MODE_GPT_SOVITS_V2,
     MODE_SCENE_DUBBING,
     MODE_VOX_CONTROLLABLE_CLONE,
-    MODE_VOX_DESIGN,
-    MODE_VOX_HIFI_CLONE,
-    MODE_VOICE_DESIGN,
-    MODE_VOICE_DESIGN_THEN_CLONE,
     QwenTTSService,
-    SCENE_DUBBING_MODE_ASSISTED,
     SCENE_DUBBING_MODE_AUTO,
-    split_text_lines,
 )
-from .voice_presets import VoicePreset, find_voice_preset, load_voice_presets
+from .presets.voice import VoicePreset, find_voice_preset, load_voice_presets
 
 
 configure_application_logging()
@@ -137,6 +132,9 @@ def _check_local_picker(request: Request):
         raise HTTPException(403, "请在运行工作台的本机打开文件夹选择器。")
 
 
+app.include_router(output_router(OUTPUT_DIR, _check_local_picker))
+
+
 @app.post("/api/gpt-sovits/file/{asset}")
 def select_sovits_file(request: Request, asset: str):
     _check_local_picker(request)
@@ -184,72 +182,19 @@ async def generate(
     normalize: bool = Form(False),
     denoise: bool = Form(False),
     scene_analyses: str = Form(""),
+    role_name: str = Form(""),
+    output_batch: str = Form(""),
     batch_candidate: str = Form(""),
     batch_lines: str = Form(""),
 ):
     request_started_at = time.perf_counter()
-    assisted_inputs: list[AssistedSceneInput] | None = None
-    if mode == MODE_SCENE_DUBBING:
-        if scene_dubbing_mode not in {
-            SCENE_DUBBING_MODE_AUTO,
-            SCENE_DUBBING_MODE_ASSISTED,
-        }:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Unsupported scene dubbing mode: {scene_dubbing_mode}",
-            )
-        if scene_dubbing_mode == SCENE_DUBBING_MODE_ASSISTED:
-            try:
-                assisted_inputs = parse_assisted_scene_blocks(texts)
-            except ValueError as exc:
-                logger.warning(
-                    "Assisted scene input rejected before model or output setup: error=%s",
-                    exc,
-                )
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
-            lines = [item.text for item in assisted_inputs]
-        else:
-            lines = split_text_lines(texts)
-    else:
-        lines = split_text_lines(texts)
-    if not lines:
-        raise HTTPException(status_code=400, detail="At least one target text line is required.")
-
-    batch_dir = None
-    if batch_candidate:
-        try:
-            batch_dir = candidate_store.resolve(batch_candidate).parent
-            line_numbers = json.loads(batch_lines)
-            if (not isinstance(line_numbers, list) or len(line_numbers) != len(lines)
-                    or any(type(n) is not int or n < 1 for n in line_numbers)
-                    or not (batch_dir / "metadata.json").is_file()):
-                raise ValueError("无效的批次或台词编号。")
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    reused_analyses = None
-    if scene_analyses:
-        try:
-            if mode != MODE_SCENE_DUBBING:
-                raise ValueError("只有情景配音支持复用情绪指令。")
-            values = json.loads(scene_analyses)
-            if not isinstance(values, list) or len(values) != len(lines):
-                raise ValueError("复用指令条数与文本不一致。")
-            reused_analyses = []
-            for index, (value, text) in enumerate(zip(values, lines), start=1):
-                if not isinstance(value, dict) or value.get("text") != text:
-                    raise ValueError("复用指令的原句与目标文本不一致。")
-                instruction = value.get("instruction")
-                if not isinstance(instruction, str) or not 2 <= len(instruction.strip()) <= 160:
-                    raise ValueError("复用情绪指令无效。")
-                guidance = assisted_inputs[index - 1] if assisted_inputs else None
-                reused_analyses.append(EmotionAnalysis(
-                    index=index, text=text, instruction=instruction,
-                    description=guidance.description if guidance else None,
-                    keywords=guidance.keywords if guidance else (),
-                ))
-        except (ValueError, TypeError) as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        lines, assisted_inputs = parse_targets(mode, scene_dubbing_mode, texts)
+        batch = resolve_batch(candidate_store, batch_candidate, batch_lines, len(lines))
+        reused_analyses = parse_reused_analyses(mode, scene_analyses, lines, assisted_inputs)
+    except ValueError as exc:
+        logger.warning("Invalid generation request: mode=%s error=%s", mode, exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     logger.info(
         "TTS request received: mode=%s scene_dubbing_mode=%s items=%s language=%s cfg=%s "
@@ -267,94 +212,41 @@ async def generate(
     )
 
     try:
-        preset = None
-        if mode in {MODE_VOX_CONTROLLABLE_CLONE, MODE_SCENE_DUBBING, MODE_VOX_HIFI_CLONE, MODE_CLONE}:
+        reference_path = gpt = sovits = None
+        if mode in REFERENCE_MODES:
             preset = _get_requested_preset(voice_preset)
-        if mode == MODE_VOX_CONTROLLABLE_CLONE:
-            ref_audio_path, _ = _resolve_reference_material(ref_audio, ref_text, preset, require_text=False)
-            result = service.generate_vox_controllable_clone(
-                ref_audio_path=ref_audio_path,
-                texts=lines,
-                style_instruction=emotion_instruction,
-                cfg_value=cfg_value,
-                inference_timesteps=inference_timesteps,
-                normalize=normalize,
-                denoise=denoise,
-            )
-        elif mode == MODE_SCENE_DUBBING:
-            ref_audio_path, _ = _resolve_reference_material(ref_audio, ref_text, preset, require_text=False)
-            result = service.generate_scene_dubbing(
-                ref_audio_path=ref_audio_path,
-                texts=lines,
-                scene_dubbing_mode=scene_dubbing_mode,
-                assisted_inputs=assisted_inputs,
-                **({"reused_analyses": reused_analyses} if reused_analyses is not None else {}),
-                cfg_value=cfg_value,
-                inference_timesteps=inference_timesteps,
-                normalize=normalize,
-                denoise=denoise,
-            )
-        elif mode == MODE_VOX_DESIGN:
-            result = service.generate_vox_design(
-                texts=lines,
-                style_instruction=emotion_instruction,
-                cfg_value=cfg_value,
-                inference_timesteps=inference_timesteps,
-                normalize=normalize,
-                denoise=denoise,
-            )
-        elif mode == MODE_VOX_HIFI_CLONE:
-            ref_audio_path, resolved_ref_text = _resolve_reference_material(ref_audio, ref_text, preset)
-            result = service.generate_vox_hifi_clone(
-                ref_audio_path=ref_audio_path,
-                ref_text=resolved_ref_text,
-                texts=lines,
-                style_instruction=emotion_instruction,
-                cfg_value=cfg_value,
-                inference_timesteps=inference_timesteps,
-                normalize=normalize,
-                denoise=denoise,
+            reference_path, ref_text = _resolve_reference_material(
+                ref_audio, ref_text, preset, require_text=mode in TRANSCRIPT_MODES,
             )
         elif mode == MODE_GPT_SOVITS_V2:
             if voice_preset.strip():
                 raise ValueError("GPT-SoVITS V2 请单独指定参考音频和逐字稿。")
             gpt = local_file(gpt_weights, (".ckpt",))
             sovits = local_file(sovits_weights, (".pth",))
-            ref_audio_path = local_file(ref_audio_path_input, (".wav", ".flac", ".mp3", ".ogg", ".m4a", ".aac"))
-            if ref_audio_path is None:
-                ref_audio_path, ref_text = _resolve_reference_material(ref_audio, ref_text, None)
+            reference_path = local_file(ref_audio_path_input, (".wav", ".flac", ".mp3", ".ogg", ".m4a", ".aac"))
+            if reference_path is None:
+                reference_path, ref_text = _resolve_reference_material(ref_audio, ref_text, None)
             elif ref_audio and ref_audio.filename:
                 raise ValueError("参考音频请选择本地路径或上传文件其中一种。")
-            result = await run_in_threadpool(
-                service.generate_gpt_sovits_v2, ref_audio_path=ref_audio_path, ref_text=ref_text,
-                texts=lines, text_lang=text_lang, prompt_lang=prompt_lang, gpt=gpt, sovits=sovits,
-            )
-        elif mode == MODE_CLONE:
-            ref_audio_path, resolved_ref_text = _resolve_reference_material(ref_audio, ref_text, preset)
-            result = service.generate_voice_clone(
-                ref_audio_path=ref_audio_path,
-                ref_text=resolved_ref_text,
-                texts=lines,
-                language=language,
-                emotion_instruction=emotion_instruction,
-            )
-        elif mode == MODE_VOICE_DESIGN:
-            result = service.generate_voice_design(
-                texts=lines,
-                language=language,
-                emotion_instruction=emotion_instruction,
-            )
-        elif mode == MODE_VOICE_DESIGN_THEN_CLONE:
-            result = service.generate_voice_design_then_clone(
-                texts=lines,
-                language=language,
-                emotion_instruction=emotion_instruction,
-                design_ref_text=design_ref_text,
-            )
+
+        role_output = None
+        if role_name and mode == MODE_SCENE_DUBBING and batch is None:
+            role_output = RoleOutput(role_name.strip(), output_batch)
+        job = GenerationJob(
+            role_output=role_output,
+            mode=mode, texts=lines, style=emotion_instruction, language=language,
+            ref_audio_path=reference_path, ref_text=ref_text, design_ref_text=design_ref_text,
+            cfg_value=cfg_value, inference_timesteps=inference_timesteps,
+            normalize=normalize, denoise=denoise, scene_mode=scene_dubbing_mode,
+            assisted_inputs=assisted_inputs, reused_analyses=reused_analyses,
+            text_lang=text_lang, prompt_lang=prompt_lang, gpt=gpt, sovits=sovits,
+        )
+        if mode == MODE_GPT_SOVITS_V2:
+            result = await run_in_threadpool(job.run, service)
         else:
-            raise HTTPException(status_code=400, detail=f"Unsupported generation mode: {mode}")
-        if batch_dir is not None:
-            result = candidate_store.collect_generation(result, batch_dir, line_numbers)
+            result = job.run(service)
+        if batch is not None:
+            result = candidate_store.collect_generation(result, *batch)
     except HTTPException:
         raise
     except ValueError as exc:
@@ -383,6 +275,7 @@ async def generate(
     return JSONResponse(
         {
             "output_dir": result.output_dir,
+            **({"output_batch": Path(result.output_dir).parent.name} if role_output else {}),
             "items": [_serialize_audio(item) for item in result.items],
             "emotion_analyses": [
                 _serialize_emotion_analysis(analysis)

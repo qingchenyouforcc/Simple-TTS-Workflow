@@ -9,8 +9,8 @@ from tempfile import TemporaryDirectory
 
 from fastapi import UploadFile
 
-from .folder_picker import ASSET_TYPES
-from .gpt_sovits import LANGUAGES, local_file
+from ..desktop.folder_picker import ASSET_TYPES
+from ..engines.gpt_sovits import LANGUAGES, local_file
 
 
 def list_presets(root: Path) -> list[dict]:

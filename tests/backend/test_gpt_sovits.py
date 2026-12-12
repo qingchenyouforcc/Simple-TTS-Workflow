@@ -6,11 +6,11 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from simplettsworkflow.app import app
-from simplettsworkflow.tts import QwenTTSService
+from simplettsworkflow.engines.tts import QwenTTSService
 
 
 def test_independent_named_presets(monkeypatch, tmp_path):
-    from simplettsworkflow.sovits_presets import list_presets
+    from simplettsworkflow.presets.sovits import list_presets
 
     store = tmp_path / "v2-presets"
     monkeypatch.setattr("simplettsworkflow.app.SOVITS_PRESET_DIR", store)
@@ -86,7 +86,7 @@ def test_generate_cross_language_batch(monkeypatch, tmp_path):
         requests.append(text)
         return wav.getvalue()
 
-    monkeypatch.setattr("simplettsworkflow.gpt_sovits.synthesize", respond)
+    monkeypatch.setattr("simplettsworkflow.engines.gpt_sovits.synthesize", respond)
     data = {"mode": "gpt_sovits_v2", "texts": "One\n\n Two ", "ref_text": "你好",
             "prompt_lang": "zh", "text_lang": "en"}
     client = TestClient(app)
@@ -106,7 +106,7 @@ def test_generate_cross_language_batch(monkeypatch, tmp_path):
             raise RuntimeError("推理失败")
         return wav.getvalue()
 
-    monkeypatch.setattr("simplettsworkflow.gpt_sovits.synthesize", fail_second)
+    monkeypatch.setattr("simplettsworkflow.engines.gpt_sovits.synthesize", fail_second)
     failed = client.post("/api/generate", data=data, files=files)
     assert failed.status_code == 500
     assert "推理失败" in failed.json()["detail"]

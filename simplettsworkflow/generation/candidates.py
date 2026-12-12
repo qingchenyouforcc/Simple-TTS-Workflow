@@ -10,6 +10,8 @@ from dataclasses import replace
 from pathlib import Path
 from threading import Lock
 
+from ..outputs.paths import audio_url
+
 
 class CandidateStore:
     def __init__(self, root: Path, secret_path: Path | None = None):
@@ -71,7 +73,7 @@ class CandidateStore:
                             version += 1
                     counters[str(line)] = version + 1
                     published.append(replace(item, filename=destination.name, path=str(destination),
-                                             url=f"/outputs/{directory.name}/{destination.name}"))
+                                             url=audio_url(self.root, destination)))
                     index += 1
                     metadata["items"].append(dict(vars(published[-1]), index=index, line_index=line))
                     if item.index in analyses:

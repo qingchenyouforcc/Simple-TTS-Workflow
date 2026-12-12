@@ -31,7 +31,7 @@ def test_index_renders_form() -> None:
 
 
 def test_retain_candidates_removes_only_discarded_audio(monkeypatch, tmp_path: Path) -> None:
-    from simplettsworkflow.candidates import CandidateStore
+    from simplettsworkflow.generation.candidates import CandidateStore
 
     store = CandidateStore(tmp_path)
     monkeypatch.setattr("simplettsworkflow.app.candidate_store", store)
@@ -50,7 +50,7 @@ def test_retain_candidates_removes_only_discarded_audio(monkeypatch, tmp_path: P
 
 
 def test_retain_candidates_rejects_forged_token(monkeypatch, tmp_path: Path) -> None:
-    from simplettsworkflow.candidates import CandidateStore
+    from simplettsworkflow.generation.candidates import CandidateStore
 
     store = CandidateStore(tmp_path)
     monkeypatch.setattr("simplettsworkflow.app.candidate_store", store)

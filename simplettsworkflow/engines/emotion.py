@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .model_download import resolve_huggingface_file
-from .settings import EMOTION_MODEL_FILE, EMOTION_MODEL_REPO
+from ..settings import EMOTION_MODEL_FILE, EMOTION_MODEL_REPO
 
 
 logger = logging.getLogger(__name__)

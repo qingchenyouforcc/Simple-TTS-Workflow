@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from simplettsworkflow.candidates import CandidateStore
+from simplettsworkflow.generation.candidates import CandidateStore
 
 
 class CandidateStoreTests(unittest.TestCase):
@@ -56,7 +56,7 @@ class CandidateStoreTests(unittest.TestCase):
         self.assertTrue(self.paths[0].exists())
 
     def test_retry_after_discard_keeps_old_candidate_id_retired(self):
-        from simplettsworkflow.tts import GeneratedAudio, GenerationResult
+        from simplettsworkflow.engines.tts import GeneratedAudio, GenerationResult
 
         original = self.paths[0]
         def retry():

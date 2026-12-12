@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from simplettsworkflow.model_download import (
+from simplettsworkflow.engines.model_download import (
     DEFAULT_HF_ENDPOINT,
     configure_huggingface_downloads,
     resolve_huggingface_file,
@@ -118,7 +118,7 @@ def test_transient_metadata_failure_retries_and_reuses_cache(monkeypatch, tmp_pa
 
     monkeypatch.setenv("SIMPLETTS_HF_RETRIES", "3")
     monkeypatch.setattr("huggingface_hub.snapshot_download", fake_snapshot_download)
-    monkeypatch.setattr("simplettsworkflow.model_download.time.sleep", sleeps.append)
+    monkeypatch.setattr("simplettsworkflow.engines.model_download.time.sleep", sleeps.append)
 
     result = resolve_huggingface_model("owner/model")
 
@@ -140,7 +140,7 @@ def test_mirror_failure_falls_back_to_official_endpoint(monkeypatch, tmp_path: P
     monkeypatch.delenv("HF_ENDPOINT", raising=False)
     monkeypatch.setenv("SIMPLETTS_HF_RETRIES", "2")
     monkeypatch.setattr("huggingface_hub.snapshot_download", fake_snapshot_download)
-    monkeypatch.setattr("simplettsworkflow.model_download.time.sleep", sleeps.append)
+    monkeypatch.setattr("simplettsworkflow.engines.model_download.time.sleep", sleeps.append)
 
     result = resolve_huggingface_model("owner/model")
 
