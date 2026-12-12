@@ -1,484 +1,66 @@
-{% macro asset_picker(name, label, default, hint) %}
-<div class="v2-asset field" data-asset="{{ name }}">
-  <div class="v2-asset-label">
-    <label class="field-label" for="file-{{ name }}">{{ label }}</label>
-    <span class="asset-actions">
-      <button type="button" class="path-action" data-folder aria-label="选择{{ label }}文件夹">选文件夹</button>
-      <button type="button" class="path-action" data-paste>输入路径</button>
-    </span>
-  </div>
-  <div class="v2-asset-controls">
-    <span class="select-wrap"><select name="{{ name }}" id="file-{{ name }}"><option value="">{{ default }}</option></select></span>
-    <button type="button" class="secondary-button" data-file aria-label="选择{{ label }}文件">选文件…</button>
-  </div>
-  <small class="asset-note" role="status" data-hint="{{ hint }}"></small>
-</div>
-{% endmacro %}
 <!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#173b35" />
+    <meta name="theme-color" content="#16251e" />
     <title>Simple TTS Workflow · Voice Studio</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23173b35'/%3E%3Cpath d='M18 26v12M25 18v28M32 23v18M39 14v36M46 26v12' stroke='%23fff7eb' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/static/styles.css?v=20261207-v2-presets" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2316251e'/%3E%3Cpath d='M18 26v12M25 18v28M32 23v18M39 14v36M46 26v12' stroke='%23fff7eb' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/static/preferences/preferences.css" />
+    <link rel="stylesheet" href="/static/studio/assets.css" />
+    <link rel="stylesheet" href="/static/results/results.css" />
+    <link rel="stylesheet" href="/static/shared/base.css" />
+    <link rel="stylesheet" href="/static/studio/workspace.css" />
+    <link rel="stylesheet" href="/static/monitor/player.css" />
+    <link rel="stylesheet" href="/static/shared/responsive.css" />
+    <link rel="stylesheet" href="/static/script/roles.css" />
+    <link rel="stylesheet" href="/static/library/library.css" />
   </head>
   <body>
-    <div class="ambient ambient-one" aria-hidden="true"></div>
-    <div class="ambient ambient-two" aria-hidden="true"></div>
-
     <div class="app-shell">
-      <aside id="app-sidebar" class="sidebar" aria-label="语音工作台导航">
-        <div class="sidebar-header">
-          <a class="brand" href="/" aria-label="Simple TTS Studio 首页">
-            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-            <span><strong>Simple TTS</strong><small>VOICE STUDIO</small></span>
-          </a>
-          <button id="sidebar-close" class="icon-button sidebar-close" type="button" aria-label="关闭导航"><span aria-hidden="true">×</span></button>
-        </div>
-
-        <nav class="sidebar-nav" aria-label="功能导航">
-          <div class="nav-group">
-            <p class="nav-group-label">声音克隆</p>
-            <button class="nav-item is-active" type="button" data-mode-value="vox_controllable_clone" aria-current="page">
-              <span class="nav-icon" aria-hidden="true">⌁</span><span class="nav-copy"><strong>可控克隆</strong><small>VoxCPM2 · 推荐</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="scene_dubbing">
-              <span class="nav-icon" aria-hidden="true">◈</span><span class="nav-copy"><strong>情景配音</strong><small>Qwen3.5 + VoxCPM2</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="vox_hifi_clone">
-              <span class="nav-icon" aria-hidden="true">≈</span><span class="nav-copy"><strong>Hi-Fi 克隆</strong><small>VoxCPM2 · 高相似度</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="clone">
-              <span class="nav-icon" aria-hidden="true">◉</span><span class="nav-copy"><strong>参考音频克隆</strong><small>Qwen3-TTS</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="gpt_sovits_v2">
-              <span class="nav-icon" aria-hidden="true">≈</span><span class="nav-copy"><strong>跨语言克隆</strong><small>GPT-SoVITS V2</small></span>
-            </button>
-          </div>
-          <div class="nav-group">
-            <p class="nav-group-label">声音设计</p>
-            <button class="nav-item" type="button" data-mode-value="vox_design">
-              <span class="nav-icon" aria-hidden="true">✦</span><span class="nav-copy"><strong>语音设计</strong><small>VoxCPM2</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="voice_design">
-              <span class="nav-icon" aria-hidden="true">✎</span><span class="nav-copy"><strong>语气设计</strong><small>Qwen3-TTS</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="voice_design_then_clone">
-              <span class="nav-icon" aria-hidden="true">∞</span><span class="nav-copy"><strong>设计后复用</strong><small>Qwen3-TTS · 批量一致</small></span>
-            </button>
-          </div>
-          <div class="nav-group nav-group-results">
-            <p class="nav-group-label">输出</p>
-            <button id="results-nav" class="nav-item" type="button" data-view="results">
-              <span class="nav-icon" aria-hidden="true">▷</span><span class="nav-copy"><strong>生成结果</strong><small>试听与导出</small></span>
-              <span id="results-count" class="nav-badge" hidden>0</span>
-            </button>
-          </div>
-        </nav>
-
-        <div class="sidebar-footer">
-          <button id="open-settings" class="nav-item" type="button" data-view="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-copy"><strong>设置</strong><small>生成偏好</small></span></button>
-          <div class="service-status"><i></i><span><strong>服务已就绪</strong><small>本地工作流</small></span></div>
-          <button id="theme-toggle" class="theme-button" type="button" aria-label="切换明暗主题">
-            <span class="theme-icon" aria-hidden="true">◐</span><span class="theme-label">切换主题</span>
-          </button>
-        </div>
-      </aside>
-
-      <button id="sidebar-overlay" class="sidebar-overlay" type="button" aria-label="关闭导航" tabindex="-1"></button>
+      {% include "studio/mode-dialog.html" %}
       <div class="main-column">
-        <header class="mobile-topbar">
-          <button id="sidebar-open" class="icon-button menu-button" type="button" aria-label="打开导航" aria-controls="app-sidebar" aria-expanded="false"><span aria-hidden="true">☰</span></button>
-          <span class="mobile-brand">Simple TTS</span>
-          <span class="mobile-status" aria-label="本地服务已就绪"><i></i>本地</span>
-        </header>
-
-    <main class="content-shell">
-      <section id="studio-view" class="app-view" data-view-panel="studio" aria-labelledby="page-title">
-        <header class="workspace-header">
-          <div>
-            <p class="eyebrow"><span id="mode-category">声音克隆 · VOXCPM2</span></p>
-            <h1 id="page-title">可控克隆</h1>
-            <p id="mode-note" class="workspace-description"></p>
-          </div>
-          <div class="workspace-meta" aria-label="当前工作流特性">
-            <span><i aria-hidden="true">≋</i> 支持批量</span>
-            <span><i aria-hidden="true">⌂</i> 本地处理</span>
+        <header class="mast">
+          <div class="brand"><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></span>Simple TTS <em>Studio</em></div>
+          <nav aria-label="工作区">
+            <button id="studio-nav" aria-current="page"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM15 5v14M6 12h1m2-3v6m3-4v2"/></svg>配音工作台</button>
+            <button id="results-nav"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM3 11h18"/></svg>生成结果<span id="results-count" hidden></span></button>
+            <button id="library-nav"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg>输出库</button>
+          </nav>
+          <div class="utilities">
+            <span class="local"><i></i>本地运行</span>
+            <button id="theme-toggle" aria-label="切换主题"><span class="theme-icon"></span></button>
+            <button id="open-settings" aria-label="偏好设置" title="偏好设置"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M10 3h4l1 2 2 1 2-.2 2 3-1 2v2l1 2-2 3-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3 1-2v-2L3 9l2-3 2 .2 2-1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></button>
           </div>
         </header>
+        <main class="content-shell">
+          <section id="studio-view" class="app-view" data-view-panel="studio" aria-labelledby="page-title">
+            <form id="tts-form" novalidate>
+              <input id="mode-select" name="mode" type="hidden" value="vox_controllable_clone" />
 
-      <form id="tts-form" novalidate>
-        <input id="mode-select" name="mode" type="hidden" value="vox_controllable_clone" />
-
-        <div class="workspace">
-          <section class="panel settings-panel" aria-labelledby="settings-heading">
-            <div class="section-heading compact">
-              <div class="step-number">01</div>
-              <div>
-                <p class="section-kicker">Shape the voice</p>
-                <h2 id="settings-heading">声音与风格</h2>
-              </div>
-            </div>
-
-            <div class="field-section" data-mode-group="gpt_sovits_v2" hidden>
-              <label class="field-label" for="v2-preset">V2 自定义预设</label>
-              <div class="v2-asset-controls">
-                <span class="select-wrap"><select id="v2-preset">
-                  <option value="">手动配置</option>
-                  {% for preset in sovits_presets %}
-                  <option value="{{ preset.name }}" data-config="{{ preset|tojson|forceescape }}">{{ preset.name }}</option>
-                  {% endfor %}
-                </select></span>
-                <button type="button" class="secondary-button" id="v2-preset-save">保存为预设…</button>
-              </div>
-            </div>
-            <div class="field-section" data-mode-group="gpt_sovits_v2" hidden>
-              <div class="subheading"><h3>V2 模型权重</h3></div>
-              {{ asset_picker("gpt_weights", "GPT 权重 · .ckpt", "内置 GPT 权重", ".ckpt") }}
-              {{ asset_picker("sovits_weights", "SoVITS 权重 · .pth", "内置 SoVITS 权重", ".pth") }}
-            </div>
-            <div class="field-section" data-mode-group="reference_audio">
-              <div class="subheading">
-                <h3>声音来源</h3>
-                <span data-mode-group="voice_preset">选择预设或上传音频</span>
-                <span data-mode-group="gpt_sovits_v2" hidden>3–10 秒</span>
-              </div>
-              <div data-mode-group="gpt_sovits_v2" hidden>
-                {{ asset_picker("ref_audio_path", "参考音频", "上传音频文件", "音频") }}
-              </div>
-
-              <label class="field" data-mode-group="voice_preset">
-                <span class="field-label">语音预设 <small>可选</small></span>
-                <span class="select-wrap">
-                  <select id="voice-preset-select" name="voice_preset">
-                    <option value="">不使用预设</option>
-                  </select>
-                </span>
-              </label>
-              <p id="voice-preset-note" class="field-help" data-mode-group="voice_preset"></p>
-
-              <label class="upload-field">
-                <input
-                  id="ref-audio-input"
-                  name="ref_audio"
-                  type="file"
-                  accept="audio/*"
-                  data-required-when="vox_controllable_clone scene_dubbing vox_hifi_clone clone gpt_sovits_v2"
-                />
-                <span class="upload-icon" aria-hidden="true">↥</span>
-                <span class="upload-copy">
-                  <strong>拖入参考音频，或点击选择</strong>
-                  <small id="file-name">支持 WAV、MP3、FLAC、M4A、OGG</small>
-                </span>
-                <span class="upload-action">浏览文件</span>
-              </label>
-            </div>
-
-            <div class="field-section" data-mode-group="reference_text">
-              <div class="subheading">
-                <h3>参考文本</h3>
-                <span>请与音频内容逐字对应</span>
-              </div>
-              <label class="field language-field" data-mode-group="gpt_sovits_v2" hidden>
-                <span class="field-label">参考音频语言</span>
-                <span class="select-wrap">
-                  <select name="prompt_lang">
-                    {% for code, language in gpt_sovits_languages.items() %}
-                    <option value="{{ code }}">{{ language }}</option>
-                    {% endfor %}
-                  </select>
-                </span>
-              </label>
-              <label class="field">
-                <span class="field-label">音频中实际说出的内容 <b>必填</b></span>
-                <textarea
-                  name="ref_text"
-                  rows="4"
-                  placeholder="粘贴参考音频的逐字稿…"
-                  data-required-when="vox_hifi_clone clone gpt_sovits_v2"
-                ></textarea>
-              </label>
-            </div>
-
-            <div class="field-section" data-mode-group="style">
-              <div class="subheading">
-                <h3>表达方式</h3>
-                <span>使用自然语言描述</span>
-              </div>
-              <label class="field">
-                <span class="field-label">
-                  情绪与语气
-                  <b data-required-label="voice_design voice_design_then_clone">必填</b>
-                </span>
-                <textarea
-                  name="emotion_instruction"
-                  rows="4"
-                  placeholder="例如：语速稍慢，声音温柔克制，带一点故事感…"
-                  data-required-when="voice_design voice_design_then_clone"
-                ></textarea>
-              </label>
-              <div class="prompt-chips" aria-label="语气快捷建议">
-                <button type="button" data-style-prompt="温柔自然，语速稍慢，像在讲一个安静的故事">温柔叙述</button>
-                <button type="button" data-style-prompt="轻快有活力，吐字清晰，带着自然的笑意">轻快明亮</button>
-                <button type="button" data-style-prompt="沉稳克制，语气坚定，节奏从容">沉稳专业</button>
-              </div>
-
-              <label class="field" data-mode-group="voice_design_then_clone">
-                <span class="field-label">设计参考文本 <b>必填</b></span>
-                <textarea
-                  name="design_ref_text"
-                  rows="3"
-                  placeholder="先用这段话生成风格参考音频"
-                  data-required-when="voice_design_then_clone"
-                >今天的天气有点安静，我想用这样的声音慢慢说完这段话。</textarea>
-              </label>
-            </div>
-
-            <details class="advanced-settings" data-mode-group="vox_params">
-              <summary>
-                <span><i aria-hidden="true">⌁</i> 高级生成参数</span>
-                <small>默认值适合多数场景</small>
-              </summary>
-              <div class="advanced-body">
-                <div class="field-row">
-                  <label class="field">
-                    <span class="field-label">CFG <small>1.0–3.0</small></span>
-                    <input name="cfg_value" type="number" min="1" max="3" step="0.1" value="2.0" />
-                  </label>
-                  <label class="field">
-                    <span class="field-label">推理步数 <small>4–30</small></span>
-                    <input name="inference_timesteps" type="number" min="4" max="30" step="1" value="10" />
-                  </label>
+              <div class="workspace">
+                <div class="desk">
+                  {% include "studio/editor.html" %}
+                  {% include "studio/monitor.html" %}
                 </div>
-                <div class="toggle-row">
-                  <label class="switch">
-                    <input name="normalize" type="checkbox" value="true" />
-                    <span class="switch-track"></span>
-                    <span>文本规范化</span>
-                  </label>
-                  <label class="switch">
-                    <input name="denoise" type="checkbox" value="true" />
-                    <span class="switch-track"></span>
-                    <span>参考音频降噪</span>
-                  </label>
-                </div>
+                {% include "studio/inspector.html" %}
               </div>
-            </details>
+            </form>
           </section>
 
-          <section class="panel composer-panel" aria-labelledby="composer-heading">
-            <div class="section-heading compact">
-              <div class="step-number">02</div>
-              <div>
-                <p class="section-kicker">Write and render</p>
-                <h2 id="composer-heading">文本与生成</h2>
-              </div>
-            </div>
+          {% include "views/results.html" %}
+          {% include "views/library.html" %}
+          {% include "views/preferences.html" %}
 
-            <input id="scene-dubbing-mode" name="scene_dubbing_mode" type="hidden" value="auto" />
-            <div class="scene-mode-panel" data-mode-group="scene_dubbing" hidden>
-              <div class="subheading">
-                <h3>情绪分析方式</h3>
-                <span>切换时不会清空文本</span>
-              </div>
-              <div class="scene-mode-switch" role="group" aria-label="情景配音分析方式">
-                <button
-                  class="is-active"
-                  type="button"
-                  data-scene-dubbing-mode="auto"
-                  aria-pressed="true"
-                >
-                  <strong>自识别模式</strong>
-                  <small>Qwen 自动理解原句</small>
-                </button>
-                <button
-                  type="button"
-                  data-scene-dubbing-mode="assisted"
-                  aria-pressed="false"
-                >
-                  <strong>提示词辅助模式</strong>
-                  <small>结合描述与关键词</small>
-                </button>
-              </div>
-              <p id="scene-mode-help" class="field-help">
-                每个非空行作为一条原句，由 Qwen 自动识别情绪和表达方式。
-              </p>
-            </div>
-
-            <label class="field target-field">
-              <span class="field-label"><span id="target-label-text">目标文本</span> <b>必填</b></span>
-              <span class="textarea-wrap">
-                <textarea
-                  id="target-texts"
-                  name="texts"
-                  rows="12"
-                  placeholder="在这里输入要生成的内容…&#10;&#10;每一行会生成一个独立音频。"
-                  required
-                ></textarea>
-                <span class="text-stats">
-                  <span id="line-count">0 行</span>
-                  <span id="char-count">0 字</span>
-                </span>
-              </span>
-            </label>
-
-            <div class="composer-options">
-              <label class="field language-field" data-mode-group="gpt_sovits_v2" hidden>
-                <span class="field-label">目标文本语言</span>
-                <span class="select-wrap">
-                  <select name="text_lang">
-                    {% for code, language in gpt_sovits_languages.items() %}
-                    <option value="{{ code }}">{{ language }}</option>
-                    {% endfor %}
-                  </select>
-                </span>
-              </label>
-              <label class="field language-field" data-mode-group="general_language">
-                <span class="field-label">语言</span>
-                <span class="select-wrap">
-                  <select name="language">
-                    <option value="Auto" selected>自动识别</option>
-                    <option value="Chinese">中文</option>
-                    <option value="English">English</option>
-                    <option value="Japanese">日本語</option>
-                    <option value="Korean">한국어</option>
-                    <option value="German">Deutsch</option>
-                    <option value="French">Français</option>
-                    <option value="Russian">Русский</option>
-                    <option value="Portuguese">Português</option>
-                    <option value="Spanish">Español</option>
-                    <option value="Italian">Italiano</option>
-                  </select>
-                </span>
-              </label>
-              <div class="batch-tip" id="batch-tip">
-                <span aria-hidden="true">≋</span>
-                <p id="batch-tip-text"><strong>批量生成</strong>每个非空行会输出一个 WAV 文件。</p>
-              </div>
-            </div>
-
-            <div class="generate-area">
-              <div class="generation-readiness">
-                <span class="readiness-dot"></span>
-                <span id="readiness-text">填写文本后即可生成</span>
-              </div>
-              <button id="submit-button" class="primary-button" type="submit">
-                <span class="button-label">开始生成</span>
-                <span class="button-icon" aria-hidden="true">→</span>
-                <span class="button-spinner" aria-hidden="true"></span>
-              </button>
-              <p class="privacy-note"><span aria-hidden="true">⌂</span> 音频和文本仅在本机处理与保存</p>
-            </div>
-          </section>
-        </div>
-      </form>
-      </section>
-
-      <section id="results" class="app-view results-view" data-view-panel="results" aria-labelledby="results-heading" aria-live="polite" hidden>
-        <header class="workspace-header results-page-header">
-          <div>
-            <p class="eyebrow"><span>LISTEN AND EXPORT</span></p>
-            <h1 id="results-heading">生成结果</h1>
-            <p class="workspace-description">试听本次生成的音频，或将 WAV 文件保存到需要的位置。</p>
-          </div>
-          <button id="back-to-studio" class="secondary-button" type="button"><span aria-hidden="true">←</span> 继续创作</button>
-        </header>
-
-        <div class="panel results-panel">
-        <div class="results-header">
-          <div class="section-heading compact">
-            <div class="step-number result-step">✓</div>
-            <div>
-              <p class="section-kicker">Listen and export</p>
-              <h2>本次输出</h2>
-            </div>
-          </div>
-          <div class="result-actions">
-            <span id="result-status" class="result-status is-idle"><i></i>等待生成</span>
-            <button id="regenerate-button" class="secondary-button regenerate-button" type="button" title="使用本次提交的文本、音色和参数重新生成全部音频" hidden><span aria-hidden="true">↻</span><span class="regenerate-label">重新生成</span></button>
-            <button id="retain-candidates" class="secondary-button" type="button" hidden>只保留选中版本</button>
-            <button id="clear-results" class="text-button" type="button" hidden>清空结果</button>
-          </div>
-        </div>
-
-        <div id="message" class="message">完成设置并开始生成，你的音频会出现在这里。</div>
-        <p id="candidate-help" class="candidate-help" hidden>切换版本后可试听、下载；选好后点击“只保留选中版本”，将删除本次结果中未选中的候选音频文件。重新生成不会删除已有版本。</p>
-        <div id="empty-results" class="empty-results">
-          <div class="empty-visual" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
-          <strong>还没有生成内容</strong>
-          <p>从侧边栏选择一种模式，输入文本，然后让声音开始工作。</p>
-        </div>
-        <div id="result-list" class="result-list"></div>
-        </div>
-      </section>
-
-      <section id="settings-view" class="app-view settings-view" data-view-panel="settings" aria-labelledby="settings-title" hidden>
-        <header class="workspace-header">
-          <div>
-            <p class="eyebrow"><span>PREFERENCES</span></p>
-            <h1 id="settings-title">设置</h1>
-            <p class="workspace-description">调整生成偏好，让每次创作更顺手。</p>
-          </div>
-          <button id="close-settings" class="secondary-button" type="button">← 返回</button>
-        </header>
-        <form id="settings-form" class="panel settings-panel">
-          <div class="section-heading compact">
-            <div class="step-number" aria-hidden="true">⚙</div>
-            <div><p class="section-kicker">Generation preferences</p><h2>生成偏好</h2></div>
-          </div>
-          <div class="settings-row">
-            <div>
-              <label for="regeneration-count">每条音频重新生成次数</label>
-              <p id="regeneration-count-help">一次生成多个候选版本，试听后选出最满意的声音。</p>
-              <small>默认 3 次，可设置 1–20 次。次数越多，等待时间越长。</small>
-            </div>
-            <div class="settings-count"><input id="regeneration-count" type="number" min="1" max="20" step="1" value="3" required aria-describedby="regeneration-count-help" /><span>次</span></div>
-          </div>
-          <div class="settings-actions"><span>设置保存在当前浏览器</span><button class="secondary-button" type="submit">保存设置</button></div>
-        </form>
-      </section>
-
-      <footer>
-        <span>Simple TTS Studio</span>
-        <span>VoxCPM2 · Qwen3.5 · Qwen3-TTS · Local-first</span>
-      </footer>
-    </main>
+        </main>
       </div>
     </div>
 
-    <dialog id="asset-path-dialog">
-      <form method="dialog">
-        <label class="field">
-          <span class="field-label" id="asset-path-label">本机文件路径</span>
-          <input id="asset-path-value" type="text" autocomplete="off" />
-        </label>
-        <div class="asset-path-actions">
-          <button class="secondary-button" value="cancel" type="button" id="asset-path-cancel">取消</button>
-          <button class="secondary-button" value="apply">使用此路径</button>
-        </div>
-      </form>
-    </dialog>
-    <dialog id="v2-preset-dialog" aria-labelledby="v2-preset-name-label">
-      <form>
-        <label class="field">
-          <span class="field-label" id="v2-preset-name-label">V2 预设名称</span>
-          <input id="v2-preset-name" type="text" maxlength="80" required autocomplete="off" />
-        </label>
-        <p class="field-help" role="status" id="v2-preset-error"></p>
-        <div class="asset-path-actions">
-          <button type="button" class="secondary-button" id="v2-preset-cancel">取消</button>
-          <button type="submit" class="secondary-button">保存</button>
-        </div>
-      </form>
-    </dialog>
+    {% include "studio/assets.html" %}
+    {% include "studio/roles.html" %}
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script src="/static/results-storage.js?v=1"></script>
-    <script src="/static/app.js?v=20261207-v2-presets"></script>
+    <script type="module" src="/static/app.js?v=studio5"></script>
   </body>
 </html>

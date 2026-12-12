@@ -1,0 +1,35 @@
+<section id="settings-view" class="app-view settings-view" data-view-panel="settings" aria-labelledby="settings-title" hidden>
+  <header class="workspace-header">
+    <div>
+      <h1 id="settings-title">工作台偏好</h1>
+      <p class="workspace-description">设置保存在当前浏览器。试听参数不会改变导出的音频。</p>
+    </div>
+    <button id="close-settings" class="secondary-button" type="button">← 返回</button>
+  </header>
+  <form id="settings-form">
+    <div class="preferences-grid">
+      <section class="panel">
+        <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6M14 18l6-6 2 2-6 6-3 1z"/></svg>编辑与生成</h2>
+        <label>启动模式<select name="startMode"></select></label>
+        <small>下次打开或刷新时生效，保留当前编辑模式。</small>
+        <label>默认台词字号<select name="fontSize"></select></label>
+        <small>在编辑器中点击 Aa 可临时调整。</small>
+        <label>单条重录次数<input name="count" id="regeneration-count" type="number" min="1" max="20" required></label>
+        <small>每次追加 1–20 个候选版本，默认 3 个。</small>
+      </section>
+      <section class="panel">
+        <h2><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 16v-4a8 8 0 0 1 16 0v4M4 13h4v7H4zM20 13h-4v7h4z"/></svg>音频监听</h2>
+        <label>默认播放速度<select name="rate"></select></label>
+        <small>可随时在监听轨道上临时变速。</small>
+        <label>默认音量 <span id="volume-value"></span><input type="range" name="volume" min="0" max="100" step="1"></label>
+        <small>只调整工作台监听播放器的音量。</small>
+        <label class="auto-next">连续播放<input type="checkbox" name="playNext"></label>
+        <small>播完自动切到下一条，单条循环优先。</small>
+      </section>
+    </div>
+    <div class="settings-actions">
+      <button type="button" id="defaults" class="secondary-button">恢复默认值</button>
+      <button type="submit" class="primary-button">保存设置</button>
+    </div>
+  </form>
+</section>

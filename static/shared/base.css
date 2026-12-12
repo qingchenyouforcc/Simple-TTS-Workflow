@@ -1,0 +1,161 @@
+:root {
+  color-scheme: light;
+  --bg: #e9eeeb;
+  --surface: #fff;
+  --surface-soft: #f1f5f2;
+  --surface-strong: var(--surface);
+  --text: #18231e;
+  --text-soft: #47564e;
+  --text-faint: #63736a;
+  --primary: #227443;
+  --primary-soft: #e2f5e7;
+  --accent: var(--primary);
+  --accent-soft: var(--primary-soft);
+  --lime: #b5f869;
+  --border: #d7e0db;
+  --focus: #75d45256;
+  --danger: #c83a4a;
+  --danger-soft: #ffe8e8;
+  --success: var(--primary);
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --gap: clamp(14px,1.45vw,24px);
+}
+html[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #101213;
+  --surface: #191b1d;
+  --surface-soft: #222527;
+  --text: #f4f5f6;
+  --text-soft: #c3c8c9;
+  --text-faint: #959da0;
+  --primary: var(--lime);
+  --primary-soft: #293523;
+  --border: #303437;
+  --danger: #ff9396;
+  --danger-soft: #48232a;
+}
+html { background: var(--bg) }
+body { -webkit-font-smoothing: antialiased }
+button, a { -webkit-tap-highlight-color: transparent }
+
+.toast {
+  position: fixed;
+  z-index: 50;
+  right: 22px;
+  top: 72px;
+  max-width: min(360px, calc(100% - 32px));
+  padding: 12px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--text);
+  box-shadow: var(--shadow-hover);
+  color: var(--surface);
+  font-size: 0.73rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+
+* { box-sizing: border-box }
+[hidden], .field-help:empty { display: none !important }
+body, h1, h2, h3, p { margin: 0 }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.55 "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+}
+button, input, textarea, select { font: inherit; color: inherit; accent-color: var(--primary) }
+button, summary, select { cursor: pointer }
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  transition: background .16s, color .16s, transform .12s;
+}
+button:hover:not(:disabled) { color: var(--primary); background-color: var(--primary-soft) }
+button:active:not(:disabled) { transform: scale(.98) }
+button:disabled { opacity: .5; cursor: default }
+:focus-visible, .upload-field:focus-within { outline: 3px solid var(--focus); outline-offset: 2px }
+.icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+.workspace-header, .section-heading, .subheading, .editor-tools, #preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.workspace-header, .subheading { justify-content: space-between }
+.workspace-header { margin-bottom: 26px }
+h1 { font-size: 30px; letter-spacing: -.8px }
+.workspace-description { margin-top: 6px; color: var(--text-soft) }
+.section-heading { margin-bottom: 18px }
+.step-number { width: 33px; height: 33px; border-radius: 8px; display: grid; place-items: center; color: var(--primary); background: var(--primary-soft) }
+h2 { font-size: 16px }
+h3, .field-label { font-size: 14px; font-weight: 600 }
+.field, .select-wrap, .textarea-wrap, .field-label { display: block; min-width: 0 }
+.field-section, .scene-mode-panel { margin-bottom: 19px }
+.field-label, .subheading { margin-bottom: 9px }
+.field:not([hidden]) + .field, .prompt-chips + .field, .v2-asset, #preview { margin-top: 14px }
+.field-label small, .subheading span, .field-help, .advanced-settings small, .text-stats {
+  font-size: 12px;
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.field-label small, .field-label b { margin-left: 5px }
+.field-label b { color: var(--danger); font-size: 11px; font-weight: 500 }
+.field-help { margin: 8px 0; overflow-wrap: anywhere }
+select, input[type=text], input[type=number], textarea {
+  width: 100%;
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-height: 43px;
+}
+textarea { line-height: 1.8; resize: vertical }
+textarea::placeholder { color: var(--text-faint) }
+textarea:focus, select:focus, input:focus { border-color: var(--primary); outline: 3px solid var(--focus) }
+.secondary-button, .icon-button { min-height: 40px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; flex-shrink: 0 }
+.is-invalid textarea, .upload-field.is-invalid, [aria-invalid=true] { border-color: var(--danger) }
+
+.mast, .mast nav, .utilities, .brand, .local, .section-heading, .editor-foot,
+.transport, .playback, .mix, #app-sidebar header { display: flex; align-items: center }
+.mast {
+  height: 68px;
+  padding: 0 clamp(20px,2.4vw,46px);
+  justify-content: space-between;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.brand { gap: 6px; font: 700 21px "Segoe UI",sans-serif; letter-spacing: -.8px }
+.brand em { color: var(--primary); font-weight: 500; font-style: normal }
+.brand > span, .mode-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--lime); color: #172610; margin-right: 5px }
+.brand svg { width: 24px; height: 24px; stroke-width: 2.3 }
+.mast nav { align-self: stretch; gap: 30px }
+.mast nav button { padding: 0 6px; height: 100%; position: relative; border-radius: 0; color: var(--text-faint); font-weight: 600 }
+.mast nav [aria-current] { color: var(--primary) }
+.mast nav [aria-current]::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; height: 2px; background: currentColor }
+#results-count { background: var(--primary-soft); color: var(--primary); padding: 1px 7px; border-radius: 12px; font-size: 12px }
+.utilities { gap: 6px }
+.utilities button, #sidebar-close { width: 36px; height: 36px; color: var(--text-soft) }
+.theme-icon { font: 21px "Segoe UI Symbol",sans-serif }
+.local { gap: 8px; color: var(--text-faint); font-size: 12px; border-right: 1px solid var(--border); padding-right: 20px; margin-right: 8px }
+.local i, .result-status i, .readiness-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0 }
+.local i { background: var(--primary); box-shadow: 0 0 0 4px var(--primary-soft) }
+.content-shell { max-width: 1760px; margin: auto; padding: var(--gap) }
+.panel, .inspector { border: 1px solid var(--border); border-radius: 15px; background: var(--surface); min-width: 0 }
+.section-heading { gap: 10px }
+.section-heading > .icon { color: var(--primary); width: 21px; height: 21px }
+option { background: var(--surface) }

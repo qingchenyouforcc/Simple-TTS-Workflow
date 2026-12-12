@@ -1,0 +1,199 @@
+{% from "studio/assets.html" import asset_picker %}
+<div class="inspector">
+  <section class="panel settings-panel" aria-labelledby="settings-heading">
+    <div class="section-heading"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4v4m7 2v4M8 16v4"/></svg><h2 id="settings-heading">声音设置</h2></div>
+    <button id="sidebar-open" type="button" aria-haspopup="dialog" aria-controls="app-sidebar">
+      <span class="mode-icon"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></span>
+      <span><strong id="page-title"></strong><small id="mode-category"></small></span>
+      <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
+    </button>
+    <p id="mode-note"></p>
+    <div class="field-section" data-mode-group="gpt_sovits_v2" hidden>
+      <label class="field-label" for="v2-preset">V2 自定义预设</label>
+      <div class="v2-asset-controls">
+        <span class="select-wrap"><select id="v2-preset">
+          <option value="">手动配置</option>
+          {% for preset in sovits_presets %}
+          <option value="{{ preset.name }}" data-config="{{ preset|tojson|forceescape }}">{{ preset.name }}</option>
+          {% endfor %}
+        </select></span>
+        <button type="button" class="secondary-button" id="v2-preset-save">保存为预设…</button>
+      </div>
+    </div>
+    <div class="field-section" data-mode-group="gpt_sovits_v2" hidden>
+      <div class="subheading"><h3>V2 模型权重</h3></div>
+      {{ asset_picker("gpt_weights", "GPT 权重 · .ckpt", "内置 GPT 权重", ".ckpt") }}
+      {{ asset_picker("sovits_weights", "SoVITS 权重 · .pth", "内置 SoVITS 权重", ".pth") }}
+    </div>
+    <div class="field-section" data-mode-group="reference_audio">
+      <div class="subheading">
+        <h3><span class="plain-voice">参考音频</span><span id="role-voice"></span></h3>
+        <span data-mode-group="gpt_sovits_v2" hidden>3–10 秒</span>
+      </div>
+      <div data-mode-group="gpt_sovits_v2" hidden>
+        {{ asset_picker("ref_audio_path", "参考音频", "上传音频文件", "音频") }}
+      </div>
+
+      <label class="field" data-mode-group="voice_preset">
+        <span class="field-label">语音预设 <small>可选</small></span>
+        <span class="select-wrap">
+          <select id="voice-preset-select" name="voice_preset">
+            <option value="">不使用预设</option>
+          </select>
+        </span>
+      </label>
+      <p id="voice-preset-note" class="field-help" data-mode-group="voice_preset"></p>
+
+      <label class="upload-field">
+        <input
+          id="ref-audio-input"
+          name="ref_audio"
+          type="file"
+          accept="audio/*"
+          data-required-when="vox_controllable_clone scene_dubbing vox_hifi_clone clone gpt_sovits_v2"
+        />
+        <span class="upload-icon" aria-hidden="true"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5h16v-5"/></svg></span>
+        <span class="upload-copy">
+          <strong>点击上传或拖入音频</strong>
+          <small id="file-name">支持 WAV、MP3、FLAC、M4A、OGG</small>
+        </span>
+
+      </label>
+      <div id="preview" hidden>
+        <audio controls preload="metadata" aria-label="试听参考音频"></audio>
+        <button type="button" id="remove-audio">移除</button>
+      </div>
+    </div>
+
+    <div class="field-section" data-mode-group="reference_text">
+      <div class="subheading">
+        <h3>参考文本</h3>
+        <span>请与音频内容逐字对应</span>
+      </div>
+      <label class="field language-field" data-mode-group="gpt_sovits_v2" hidden>
+        <span class="field-label">参考音频语言</span>
+        <span class="select-wrap">
+          <select name="prompt_lang">
+            {% for code, language in gpt_sovits_languages.items() %}
+            <option value="{{ code }}">{{ language }}</option>
+            {% endfor %}
+          </select>
+        </span>
+      </label>
+      <label class="field">
+        <span class="field-label">音频中实际说出的内容 <b>必填</b></span>
+        <textarea
+          name="ref_text"
+          rows="3"
+          placeholder="粘贴参考音频的逐字稿…"
+          data-required-when="vox_hifi_clone clone gpt_sovits_v2"
+        ></textarea>
+      </label>
+    </div>
+
+    <div class="field-section" data-mode-group="style">
+      <label class="field">
+        <span class="field-label">
+          情绪与语气 <small id="optional-style">可选</small>
+          <b data-required-label="voice_design voice_design_then_clone">必填</b>
+        </span>
+        <textarea
+          name="emotion_instruction"
+          rows="3"
+          placeholder="例如：语速稍慢，声音温柔克制，带一点故事感…"
+          data-required-when="voice_design voice_design_then_clone"
+        ></textarea>
+      </label>
+      <div class="prompt-chips" aria-label="语气快捷建议">
+        <button type="button" data-style-prompt="温柔自然，语速稍慢，像在讲一个安静的故事">温柔叙述</button>
+        <button type="button" data-style-prompt="轻快有活力，吐字清晰，带着自然的笑意">轻快明亮</button>
+        <button type="button" data-style-prompt="沉稳克制，语气坚定，节奏从容">沉稳专业</button>
+      </div>
+
+      <label class="field" data-mode-group="voice_design_then_clone">
+        <span class="field-label">设计参考文本 <b>必填</b></span>
+        <textarea
+          name="design_ref_text"
+          rows="3"
+          placeholder="先用这段话生成风格参考音频"
+          data-required-when="voice_design_then_clone"
+        >今天的天气有点安静，我想用这样的声音慢慢说完这段话。</textarea>
+      </label>
+    </div>
+
+    <details class="advanced-settings" data-mode-group="vox_params">
+      <summary>
+        <span><i aria-hidden="true">⌁</i> 高级生成参数</span>
+        <small>CFG · 推理步数</small>
+      </summary>
+      <div class="advanced-body">
+        <div class="field-row">
+          <label class="field">
+            <span class="field-label">CFG <small>1.0–3.0</small></span>
+            <input name="cfg_value" type="number" min="1" max="3" step="0.1" value="2.0" />
+          </label>
+          <label class="field">
+            <span class="field-label">推理步数 <small>4–30</small></span>
+            <input name="inference_timesteps" type="number" min="4" max="30" step="1" value="10" />
+          </label>
+        </div>
+        <div class="toggle-row">
+          <label class="switch">
+            <input name="normalize" type="checkbox" value="true" />
+            <span class="switch-track"></span>
+            <span>文本规范化</span>
+          </label>
+          <label class="switch">
+            <input name="denoise" type="checkbox" value="true" />
+            <span class="switch-track"></span>
+            <span>参考音频降噪</span>
+          </label>
+        </div>
+      </div>
+    </details>
+    <div class="composer-options">
+      <label class="field language-field" data-mode-group="gpt_sovits_v2" hidden>
+        <span class="field-label">目标文本语言</span>
+        <span class="select-wrap">
+          <select name="text_lang">
+            {% for code, language in gpt_sovits_languages.items() %}
+            <option value="{{ code }}">{{ language }}</option>
+            {% endfor %}
+          </select>
+        </span>
+      </label>
+      <label class="field language-field" data-mode-group="general_language">
+        <span class="field-label">语言</span>
+        <span class="select-wrap">
+          <select name="language">
+            <option value="Auto" selected>自动识别</option>
+            <option value="Chinese">中文</option>
+            <option value="English">English</option>
+            <option value="Japanese">日本語</option>
+            <option value="Korean">한국어</option>
+            <option value="German">Deutsch</option>
+            <option value="French">Français</option>
+            <option value="Russian">Русский</option>
+            <option value="Portuguese">Português</option>
+            <option value="Spanish">Español</option>
+            <option value="Italian">Italiano</option>
+          </select>
+        </span>
+      </label>
+    </div>
+  </section>
+  <div class="generate-area">
+    <p role="status" id="studio-status" hidden></p>
+    <div class="generation-readiness" role="status">
+      <span class="readiness-dot"></span>
+      <span id="readiness-text">填写文本后即可生成</span>
+    </div>
+    <button id="generate-all" class="primary-button" type="button" hidden></button>
+    <button id="submit-button" class="primary-button" title="Ctrl / ⌘ + Enter" type="submit">
+      <span class="button-label">开始生成</span><kbd>Ctrl ↵</kbd>
+      <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg>
+      <span class="button-spinner" aria-hidden="true"></span>
+    </button>
+
+  </div>
+</div>

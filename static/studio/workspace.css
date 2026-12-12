@@ -1,0 +1,122 @@
+.upload-field {
+  margin-top: 12px;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 15px 10px;
+  text-align: center;
+  border: 1.5px dashed color-mix(in srgb,var(--primary) 45%,var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb,var(--primary-soft) 44%,var(--surface));
+}
+.upload-field:hover, .upload-field.is-dragging, .upload-field.has-file { background: var(--primary-soft); border-color: var(--primary) }
+.upload-field input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer }
+.upload-icon { color: var(--primary); margin-bottom: 4px }
+.upload-icon svg { width: 27px; height: 27px }
+.upload-copy { overflow-wrap: anywhere; min-width: 0 }
+.upload-copy small { display: block; margin-top: 5px; color: var(--text-faint) }
+#preview audio { flex: 1; min-width: 0 }
+#preview button { color: var(--danger); min-height: 40px }
+.prompt-chips, .toggle-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px }
+.prompt-chips button, .editor-tools button { min-height: 32px; padding: 0 10px; font-size: 12px; color: var(--text-soft); background: var(--surface-soft) }
+.prompt-chips button[aria-pressed=true] { color: var(--primary); background: var(--primary-soft) }
+.advanced-settings { border-top: 1px solid var(--border); padding-top: 18px }
+summary { font-weight: 600 }
+summary i { display: none }
+summary small { float: right }
+.field-row, .scene-mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.field-row { margin-top: 16px }
+.field-row .field { margin: 0 }
+.switch { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 13px }
+.switch input { width: 16px; height: 16px }
+.scene-mode-switch button { flex-direction: column; gap: 2px; background: var(--surface-soft); padding: 10px 4px }
+.scene-mode-switch button.is-active { color: var(--primary); background: var(--primary-soft) }
+.generation-readiness { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-soft); margin-bottom: 12px }
+.readiness-dot { background: var(--text-faint) }
+.is-ready .readiness-dot { background: var(--success) }
+.is-loading svg { display: none }
+.is-loading .button-spinner { width: 18px; height: 18px; border: 2px solid; border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite }
+
+
+.workspace {
+  height: calc(100dvh - 68px - 2 * var(--gap));
+  min-height: 580px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(350px,29vw,455px);
+  gap: var(--gap);
+}
+.desk, .inspector, .composer-panel, .target-field { min-height: 0; min-width: 0; display: flex; flex-direction: column }
+.desk { gap: var(--gap) }
+.composer-panel, .target-field, .textarea-wrap { flex: 1 }
+.composer-panel { overflow: auto }
+.composer-panel .section-heading { min-height: 65px; padding: 0 24px; border-bottom: 1px solid var(--border); margin: 0 }
+.editor-tools { margin-left: auto; gap: 6px }
+.editor-tools button { background: none; padding: 0 11px; font-size: 13px }
+.editor-tools .icon { width: 16px }
+#font-size { font-family: Georgia,serif; font-size: 17px }
+#clear-text { border-left: 1px solid var(--border); border-radius: 0; padding-right: 4px }
+.target-field { min-height: 145px }
+.target-field > .field-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+.textarea-wrap { position: relative; --script-size: 16px; --inset: 63px; isolation: isolate; overflow: hidden }
+#target-texts, .measure {
+  position: absolute;
+  inset: 0;
+  font-size: var(--script-size);
+  padding: 23px 26px 23px var(--inset);
+  border: 0;
+  line-height: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+  background: transparent;
+  border-radius: 0;
+  resize: none;
+  caret-color: var(--primary);
+}
+#target-texts { height: 100%; z-index: 1; outline: none }
+.measure { visibility: hidden; pointer-events: none; bottom: auto }
+.textarea-wrap:focus-within { box-shadow: inset 0 0 0 1px var(--focus) }
+.textarea-wrap.is-invalid { box-shadow: inset 0 0 0 1px var(--danger) }
+#gutter { position: absolute; inset: 0 auto 0 0; width: var(--inset); padding: 23px 0; overflow: hidden; text-align: center; color: var(--text-faint); font: 12px/calc(2 * var(--script-size)) Consolas,monospace }
+#gutter span { display: block }
+#ribbon { position: absolute; bottom: 0; width: 100%; height: 65%; pointer-events: none; mask-image: linear-gradient(transparent,#000 19%,#000 80%,transparent) }
+.editor-foot { padding: 15px 23px; min-height: 57px; border-top: 1px solid var(--border); gap: 16px; flex-wrap: wrap }
+#example { color: var(--primary); font-size: 13px; gap: 5px; min-height: 28px }
+#example svg { width: 16px }
+.batch-tip { font-size: 12px; color: var(--text-faint) }
+.batch-tip > span, .batch-tip strong { display: none }
+.text-stats { display: flex; gap: 13px; margin-left: auto; white-space: nowrap }
+.scene-mode-panel { margin: 12px 22px 0 }
+.inspector { overflow: hidden }
+.inspector .settings-panel { overflow: auto; border: none; border-radius: 0; flex: 1; padding: 20px 22px; scrollbar-width: thin }
+#sidebar-open { width: 100%; background: var(--surface-soft); padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; text-align: left }
+#sidebar-open:hover { border-color: var(--primary) }
+.mode-icon { background: var(--primary-soft); color: var(--primary); width: 38px; height: 38px }
+.mode-icon svg { width: 23px; height: 23px }
+#sidebar-open > svg { margin-left: auto; color: var(--text-faint) }
+#sidebar-open small, .nav-item small { display: block; color: var(--text-faint); font: 12px/1.6 "Segoe UI",sans-serif }
+#mode-note { font-size: 12px; line-height: 1.7; color: var(--text-faint); margin: 10px 0 20px }
+.inspector textarea, .inspector select, .inspector input[type=number] { background: var(--surface-soft) }
+.inspector textarea { font-size: 13px }
+.upload-field { background: var(--surface-soft); border-color: color-mix(in srgb,var(--text-faint) 50%,transparent) }
+.upload-copy strong { font-size: 13px; font-weight: 500 }
+.prompt-chips button { border-radius: 20px; padding: 0 12px }
+.advanced-settings { font-size: 13px }
+.composer-options:has(label:not([hidden])) { margin-top: 16px }
+.generate-area { padding: 16px 22px 20px; border-top: 1px solid var(--border); background: var(--surface) }
+.generation-readiness { font-size: 12px; color: var(--text-faint) }
+#studio-status { font-size: 13px; color: var(--text); margin-bottom: 10px; max-height: 80px; overflow: auto; overflow-wrap: anywhere }
+#studio-status:not([hidden]) + .generation-readiness { display: none }
+.primary-button { width: 100%; position: relative; min-height: 48px; background: var(--lime); color: #17250e; font-size: 16px; font-weight: bold; border-radius: 10px }
+.primary-button.is-loading kbd { display: none }
+.primary-button svg { order: -1; stroke-width: 2.4 }
+.primary-button:hover:not(:disabled) { background: #caff89; color: #0f2309 }
+kbd { position: absolute; right: 14px; padding: 2px 6px; border: 1px solid #192c1640; border-radius: 5px; font: 12px "Segoe UI",sans-serif }
+#app-sidebar { width: min(680px,94vw); border-radius: 18px; padding: 22px; background: var(--surface); color: var(--text); border: 1px solid var(--border) }
+#app-sidebar::backdrop { background: #08090ac2; backdrop-filter: blur(6px) }
+#app-sidebar header { justify-content: space-between }
+.nav-group { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px }
+.nav-group-label { grid-column: 1/-1; margin: 12px 0 3px; color: var(--text-faint); font-size: 12px }
+.nav-item { justify-content: flex-start; gap: 14px; padding: 12px; border: 1px solid var(--border); text-align: left }
+.nav-item.is-active { border-color: var(--primary); color: var(--primary); background: var(--primary-soft) }
+.nav-item small { margin-top: 3px }

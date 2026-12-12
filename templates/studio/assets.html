@@ -1,0 +1,41 @@
+{% macro asset_picker(name, label, default, hint) %}
+<div class="v2-asset field" data-asset="{{ name }}">
+  <div class="v2-asset-label">
+    <label class="field-label" for="file-{{ name }}">{{ label }}</label>
+    <span class="asset-actions">
+      <button type="button" class="path-action" data-folder aria-label="选择{{ label }}文件夹">选文件夹</button>
+      <button type="button" class="path-action" data-paste>输入路径</button>
+    </span>
+  </div>
+  <div class="v2-asset-controls">
+    <span class="select-wrap"><select name="{{ name }}" id="file-{{ name }}"><option value="">{{ default }}</option></select></span>
+    <button type="button" class="secondary-button" data-file aria-label="选择{{ label }}文件">选文件…</button>
+  </div>
+  <small class="asset-note" role="status" data-hint="{{ hint }}"></small>
+</div>
+{% endmacro %}
+<dialog id="asset-path-dialog">
+  <form method="dialog">
+    <label class="field">
+      <span class="field-label" id="asset-path-label">本机文件路径</span>
+      <input id="asset-path-value" type="text" autocomplete="off" />
+    </label>
+    <div class="asset-path-actions">
+      <button class="secondary-button" value="cancel" type="button" id="asset-path-cancel">取消</button>
+      <button class="secondary-button" value="apply">使用此路径</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="v2-preset-dialog" aria-labelledby="v2-preset-name-label">
+  <form>
+    <label class="field">
+      <span class="field-label" id="v2-preset-name-label">V2 预设名称</span>
+      <input id="v2-preset-name" type="text" maxlength="80" required autocomplete="off" />
+    </label>
+    <p class="field-help" role="status" id="v2-preset-error"></p>
+    <div class="asset-path-actions">
+      <button type="button" class="secondary-button" id="v2-preset-cancel">取消</button>
+      <button type="submit" class="secondary-button">保存</button>
+    </div>
+  </form>
+</dialog>

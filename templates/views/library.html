@@ -1,0 +1,27 @@
+<section id="library" data-view-panel="library" class="app-view" hidden aria-label="输出库">
+  <header>
+    <div><h1>输出库</h1><p id="lib-info" role="status"></p></div>
+    <button id="lib-refresh">刷新目录</button>
+  </header>
+  <div class="lib-grid">
+    <aside>
+      <input type="search" id="lib-search" aria-label="搜索批次、角色或台词" placeholder="搜索批次、角色或台词" />
+      <button id="lib-stars" aria-pressed="false">☆ 只看收藏</button>
+      <div id="lib-list"></div>
+    </aside>
+    <article>
+      <p id="lib-empty">正在读取本地音频…</p>
+      <div id="lib-detail" hidden>
+        <header>
+          <h2 id="lib-title"></h2>
+          <button id="lib-star"></button>
+          <button id="lib-rename">改显示名</button>
+          <a download id="lib-zip">整批下载 ZIP</a>
+        </header>
+        <div class="lib-path"><code id="lib-path"></code><button id="lib-open">打开文件夹</button><button id="lib-copy">复制路径</button></div>
+        <div class="lib-filter"><select id="lib-role" aria-label="筛选角色"></select><span id="lib-count"></span></div>
+        <div id="lib-files"></div>
+      </div>
+    </article>
+  </div>
+</section>

@@ -1,0 +1,19 @@
+.settings-view { max-width: 940px; margin: clamp(8px,4vh,48px) auto }
+.preferences-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--gap) }
+.preferences-grid .panel { padding: clamp(18px,2vw,30px) }
+.preferences-grid h2 { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border) }
+.preferences-grid svg, #volume-value { color: var(--primary) }
+.preferences-grid label { display: block; margin: 22px 0 6px; font-weight: 600 }
+.preferences-grid small { color: var(--text-faint); font-size: 12px }
+.preferences-grid :is(input:not([type=checkbox]),select) {
+  display: block; margin: 9px 0; font-weight: 400; width: 100%; min-height: 44px; background: var(--surface-soft);
+}
+#volume-value { float: right; font-variant-numeric: tabular-nums }
+.preferences-grid .auto-next { display: flex; justify-content: space-between; align-items: center; min-height: 44px; cursor: pointer }
+.auto-next input { width: 20px; height: 20px; cursor: pointer }
+.settings-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 22px }
+.settings-actions .primary-button { width: 140px }
+@media(max-width: 750px) {
+  .preferences-grid { grid-template-columns: minmax(0,1fr) }
+  .settings-view .workspace-header { align-items: flex-start }
+}

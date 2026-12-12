@@ -1,0 +1,51 @@
+@media (max-height: 800px) and (min-width: 901px) {
+  .inspector .settings-panel, .generate-area { padding: 14px 18px }
+  .inspector .section-heading, .field-section, #mode-note { margin-bottom: 12px }
+  .upload-field { padding: 10px; display: flex; gap: 14px; justify-content: center; align-items: center }
+  .advanced-settings { padding-top: 12px }
+}
+@media (max-width: 1100px) {
+  .mix > svg, #volume { display: none }
+  .batch-tip { display: none }
+  .monitor .section-heading { flex-wrap: wrap }
+}
+@media (max-width: 900px) {
+  .workspace { height: auto; grid-template-columns: minmax(0,1fr) }
+  .inspector .settings-panel { overflow: visible }
+  .local { display: none }
+  .target-field { min-height: 270px }
+  .composer-panel { overflow: visible }
+  .desk { display: contents }
+  .monitor { order: 3 }
+  .inspector { overflow: clip }
+  .mast nav { gap: 14px }
+  .results-header, .workspace-header { flex-wrap: wrap }
+  .result-item { grid-template-columns: minmax(0,1fr) }
+  .monitor, .results-panel { padding: 16px }
+}
+@media (max-width: 680px) {
+  .mast { flex-wrap: wrap; height: auto; padding: 8px 16px 0 }
+  .brand { font-size: 18px }
+  .mast nav { order: 3; width: 100%; justify-content: space-evenly; height: 46px }
+  .composer-panel .section-heading { padding: 0 14px; min-height: 54px; gap: 6px; flex-wrap: wrap }
+  .editor-tools button { padding: 0 6px; min-height: 40px }
+  .editor-tools svg, .composer-panel .section-heading > svg, kbd { display: none }
+  .editor-foot { padding: 10px 14px }
+  .textarea-wrap { --inset: 42px }
+  .target-field { min-height: 210px }
+  .nav-group { grid-template-columns: 1fr }
+  .inspector .settings-panel, .generate-area { padding: 16px }
+  #retry-clip { gap: 4px }
+  #clip { max-width: 100%; width: 100%; order: 4 }
+  .monitor:has(#clip:not([hidden])) .section-heading > .icon { display: none }
+  .monitor .section-heading { gap: 5px; justify-content: space-between }
+  .transport { grid-template-columns: 1fr auto; gap: 5px }
+  .mix { grid-area: 1/2 }
+  .playback { grid-column: 1/-1; justify-content: center }
+  .playback button { min-width: 42px }
+  .prompt-chips button { min-height: 38px }
+  .v2-asset-label { flex-wrap: wrap }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}
