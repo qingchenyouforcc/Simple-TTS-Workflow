@@ -32,14 +32,17 @@ def output_router(root: Path, check_local):
         return {"ok": True}
 
     @router.get("/{name}/archive")
-    def archive(name: str):
+    def archive(name: str, role: str | None = None):
         batch = batch_info(root, name)
         if not batch:
             raise HTTPException(404, "批次不存在或没有可下载的音频。")
+        items = [item for item in batch["items"] if role is None or item["role"] == role]
+        if not items:
+            raise HTTPException(404, "批次中没有这个角色的音频。")
         stream = SpooledTemporaryFile(max_size=8 * 1024 * 1024)
         try:
             with ZipFile(stream, "w") as bundle:
-                for item in batch["items"]:
+                for item in items:
                     path = root / item["relative"]
                     bundle.write(path, path.relative_to(root / name).as_posix())
             stream.seek(0)

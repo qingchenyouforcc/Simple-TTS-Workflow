@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import shutil
 import time
 from datetime import datetime
+from threading import Lock
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -17,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from .outputs.paths import RoleOutput
 from .outputs.routes import output_router
+from .generation.progress import lookup, report, tracking
 from .generation.candidates import CandidateStore
 from .presets import sovits as sovits_presets
 from .desktop.folder_picker import ASSET_TYPES, choose_asset, choose_folder, folder_files
@@ -33,6 +36,7 @@ from .engines.tts import (
     QwenTTSService,
     SCENE_DUBBING_MODE_AUTO,
 )
+from .presets.routes import profile_router
 from .presets.voice import VoicePreset, find_voice_preset, load_voice_presets
 
 
@@ -56,7 +60,22 @@ class RetainCandidatesRequest(BaseModel):
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 ROLE_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+
+def _studio_asset_base() -> str:
+    # A shared URL prefix also versions relative ES module imports.
+    digest = hashlib.sha256()
+    for folder, pattern in (("templates", "*.html"), ("static", "*.css"), ("static", "*.js")):
+        for path in sorted((BASE_DIR / folder).rglob(pattern)):
+            digest.update(path.relative_to(BASE_DIR).as_posix().encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return "/static/v-" + digest.hexdigest()[:16]
+
+
+ASSET_BASE = _studio_asset_base()
+assets = StaticFiles(directory=str(BASE_DIR / "static"))
+app.mount(ASSET_BASE, assets, name="studio_assets")
+app.mount("/static", assets, name="static")
 app.mount("/outputs", StaticFiles(directory=str(OUTPUT_DIR)), name="outputs")
 logger.info(
     "Application initialized: base_dir=%s output_dir=%s role_dir=%s upload_dir=%s",
@@ -70,7 +89,7 @@ logger.info(
 @app.middleware("http")
 async def log_http_request(request: Request, call_next):
     started_at = time.perf_counter()
-    log = logger.debug if request.url.path.startswith(("/static/", "/outputs/")) else logger.info
+    log = logger.debug if request.url.path.startswith(("/static/", "/outputs/", "/api/progress/")) else logger.info
     log("HTTP request started: method=%s path=%s", request.method, request.url.path)
     try:
         response = await call_next(request)
@@ -89,12 +108,15 @@ async def log_http_request(request: Request, call_next):
         response.status_code,
         time.perf_counter() - started_at,
     )
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 
 @app.get("/")
 async def index(request: Request):
     return templates.TemplateResponse(request, "index.html", {
+        "asset_base": ASSET_BASE,
         "gpt_sovits_languages": GPT_SOVITS_LANGUAGES,
         "sovits_presets": sovits_presets.list_presets(SOVITS_PRESET_DIR),
     })
@@ -132,6 +154,7 @@ def _check_local_picker(request: Request):
         raise HTTPException(403, "请在运行工作台的本机打开文件夹选择器。")
 
 
+app.include_router(profile_router(BASE_DIR / ".local-state" / "characters.sqlite3", ROLE_DIR))
 app.include_router(output_router(OUTPUT_DIR, _check_local_picker))
 
 
@@ -161,6 +184,24 @@ def select_sovits_folder(request: Request):
         raise HTTPException(500, "无法打开或读取本机文件夹，请检查桌面会话或手动填写路径。") from exc
 
 
+@app.get("/api/progress/{key}")
+async def generation_progress(key: str):
+    return JSONResponse(lookup(key), headers={"Cache-Control": "no-store"})
+
+
+# The model cache and GPU are shared. Keep inference serialized off the event loop.
+_inference_lock = Lock()
+
+
+def _run_job(job, batch):
+    with _inference_lock:
+        report("准备模型")
+        result = job.run(service)
+        if batch is not None:
+            result = candidate_store.collect_generation(result, *batch)
+        return result
+
+
 @app.post("/api/generate")
 async def generate(
     ref_audio: UploadFile | None = File(None),
@@ -186,6 +227,7 @@ async def generate(
     output_batch: str = Form(""),
     batch_candidate: str = Form(""),
     batch_lines: str = Form(""),
+    progress_id: str = Header("", alias="X-Progress-ID", max_length=64),
 ):
     request_started_at = time.perf_counter()
     try:
@@ -230,7 +272,7 @@ async def generate(
                 raise ValueError("参考音频请选择本地路径或上传文件其中一种。")
 
         role_output = None
-        if role_name and mode == MODE_SCENE_DUBBING and batch is None:
+        if role_name and batch is None:
             role_output = RoleOutput(role_name.strip(), output_batch)
         job = GenerationJob(
             role_output=role_output,
@@ -241,12 +283,9 @@ async def generate(
             assisted_inputs=assisted_inputs, reused_analyses=reused_analyses,
             text_lang=text_lang, prompt_lang=prompt_lang, gpt=gpt, sovits=sovits,
         )
-        if mode == MODE_GPT_SOVITS_V2:
-            result = await run_in_threadpool(job.run, service)
-        else:
-            result = job.run(service)
-        if batch is not None:
-            result = candidate_store.collect_generation(result, *batch)
+        analyze = mode == MODE_SCENE_DUBBING and reused_analyses is None
+        with tracking(progress_id, len(lines), analyze):
+            result = await run_in_threadpool(_run_job, job, batch)
     except HTTPException:
         raise
     except ValueError as exc:

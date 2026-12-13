@@ -6,7 +6,7 @@ import os
 import shutil
 import time
 from importlib.util import find_spec
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -17,6 +17,7 @@ from . import gpt_sovits
 
 from .emotion import AssistedSceneInput, EmotionAnalysis, EmotionAnalyzer
 from .model_download import resolve_huggingface_model
+from ..generation.progress import report
 from ..outputs.paths import RoleOutput, audio_url
 from ..settings import MODEL_ID, OUTPUT_DIR, VOICE_DESIGN_MODEL_ID, VOXCPM_MODEL_ID
 
@@ -174,13 +175,14 @@ class QwenTTSService:
         texts: list[str],
         language: str,
         emotion_instruction: str | None = None,
+        role_output: RoleOutput | None = None,
     ) -> GenerationResult:
         clean_texts = [line.strip() for line in texts if line.strip()]
         if not clean_texts:
             raise ValueError("At least one target text line is required.")
 
         model = self._load_clone_model()
-        output_run_dir = self._create_output_run_dir()
+        output_run_dir = self._create_output_run_dir(role_output)
         logger.info(
             "Qwen clone generation started: lines=%s language=%s ref_audio=%s output_dir=%s",
             len(clean_texts),
@@ -198,6 +200,7 @@ class QwenTTSService:
         languages = self._languages_for_batch(language, len(clean_texts))
 
         target_text: str | list[str] = clean_texts[0] if len(clean_texts) == 1 else clean_texts
+        report("合成语音")
         wavs, sample_rate = model.generate_voice_clone(
             text=target_text,
             language=languages,
@@ -205,6 +208,7 @@ class QwenTTSService:
         )
         logger.info("Qwen clone model call completed: lines=%s sample_rate=%s", len(clean_texts), sample_rate)
 
+        report("保存音频")
         items: list[GeneratedAudio] = []
         for index, (original_text, wav) in enumerate(zip(clean_texts, wavs), start=1):
             filename = f"line_{index:03}.wav"
@@ -216,11 +220,12 @@ class QwenTTSService:
                     text=original_text,
                     filename=filename,
                     path=str(audio_path),
-                    url=f"/outputs/{output_run_dir.name}/{filename}",
+                    url=audio_url(self.output_dir, audio_path),
                 )
             )
 
         self._write_metadata(
+            role_output=role_output,
             output_run_dir=output_run_dir,
             engine=ENGINE_QWEN,
             mode=MODE_CLONE,
@@ -237,6 +242,7 @@ class QwenTTSService:
     def generate_gpt_sovits_v2(
         self, *, ref_audio_path: Path, ref_text: str, texts: list[str], text_lang: str, prompt_lang: str,
         gpt: Path | None = None, sovits: Path | None = None,
+        role_output: RoleOutput | None = None,
     ) -> GenerationResult:
         clean_texts = _clean_texts(texts)
         if text_lang not in gpt_sovits.LANGUAGES or prompt_lang not in gpt_sovits.LANGUAGES:
@@ -244,16 +250,20 @@ class QwenTTSService:
         prompt = ref_text.strip()
         if not prompt:
             raise ValueError("Reference text is required.")
-        run_dir = self._create_output_run_dir()
+        run_dir = self._create_output_run_dir(role_output)
         items = []
         try:
+            report("合成语音")
             for index, text in enumerate(clean_texts, 1):
                 audio = gpt_sovits.synthesize(text, text_lang, ref_audio_path, prompt, prompt_lang, gpt, sovits)
                 filename = f"line_{index:03}.wav"
                 path = run_dir / filename
                 path.write_bytes(audio)
-                items.append(GeneratedAudio(index, text, filename, str(path), f"/outputs/{run_dir.name}/{filename}"))
+                report("合成语音", index)
+                items.append(GeneratedAudio(index, text, filename, str(path), audio_url(self.output_dir, path)))
+            report("保存音频")
             self._write_metadata(
+                role_output=role_output,
                 output_run_dir=run_dir, engine=MODE_GPT_SOVITS_V2, mode=MODE_GPT_SOVITS_V2,
                 model_id="GPT-SoVITS V2", ref_audio_path=ref_audio_path, ref_text=prompt,
                 language=text_lang, style_instruction=None, items=items, generation_params={
@@ -276,10 +286,11 @@ class QwenTTSService:
         inference_timesteps: int = 10,
         normalize: bool = False,
         denoise: bool = False,
+        role_output: RoleOutput | None = None,
     ) -> GenerationResult:
         clean_texts = _clean_texts(texts)
         model = self._load_voxcpm_model()
-        output_run_dir = self._create_output_run_dir()
+        output_run_dir = self._create_output_run_dir(role_output)
         sample_rate = int(model.tts_model.sample_rate)
         logger.info(
             "Vox controllable clone started: lines=%s ref_audio=%s cfg=%s steps=%s normalize=%s denoise=%s output_dir=%s",
@@ -291,6 +302,7 @@ class QwenTTSService:
             denoise,
             output_run_dir,
         )
+        report("合成语音")
         wavs = []
         for index, text in enumerate(clean_texts, start=1):
             logger.info(
@@ -308,10 +320,12 @@ class QwenTTSService:
                 denoise=denoise,
             )
             wavs.append(wav)
+            report("合成语音", len(wavs))
             logger.info("Vox controllable clone line completed: line=%s/%s", index, len(clean_texts))
 
         items = self._write_audio_items(output_run_dir, clean_texts, wavs, sample_rate)
         self._write_metadata(
+            role_output=role_output,
             output_run_dir=output_run_dir,
             engine=ENGINE_VOXCPM,
             mode=MODE_VOX_CONTROLLABLE_CLONE,
@@ -333,12 +347,12 @@ class QwenTTSService:
         texts: list[str],
         scene_dubbing_mode: str = SCENE_DUBBING_MODE_AUTO,
         assisted_inputs: list[AssistedSceneInput] | None = None,
-        role_output: RoleOutput | None = None,
         reused_analyses: list[EmotionAnalysis] | None = None,
         cfg_value: float = 2.0,
         inference_timesteps: int = 10,
         normalize: bool = False,
         denoise: bool = False,
+        role_output: RoleOutput | None = None,
     ) -> GenerationResult:
         workflow_started_at = time.perf_counter()
         if scene_dubbing_mode == SCENE_DUBBING_MODE_AUTO:
@@ -393,6 +407,7 @@ class QwenTTSService:
             denoise,
         )
 
+        report("合成语音")
         wavs = []
         for analysis in analyses:
             line_started_at = time.perf_counter()
@@ -412,6 +427,7 @@ class QwenTTSService:
                 denoise=denoise,
             )
             wavs.append(wav)
+            report("合成语音", len(wavs))
             logger.info(
                 "Scene dubbing line completed: line=%s/%s elapsed=%.2fs samples=%s",
                 analysis.index,
@@ -420,13 +436,11 @@ class QwenTTSService:
                 len(wav),
             )
 
-        output_run_dir = role_output.create(self.output_dir) if role_output else self._create_output_run_dir()
+        output_run_dir = self._create_output_run_dir(role_output)
         items = self._write_audio_items(output_run_dir, clean_texts, wavs, sample_rate)
         params = _vox_generation_params(cfg_value, inference_timesteps, normalize, denoise)
-        if role_output:
-            params["role_name"] = role_output.name
-            items = [replace(item, url=audio_url(self.output_dir, Path(item.path))) for item in items]
         self._write_metadata(
+            role_output=role_output,
             output_run_dir=output_run_dir,
             engine=ENGINE_VOXCPM,
             mode=MODE_SCENE_DUBBING,
@@ -463,10 +477,11 @@ class QwenTTSService:
         inference_timesteps: int = 10,
         normalize: bool = False,
         denoise: bool = False,
+        role_output: RoleOutput | None = None,
     ) -> GenerationResult:
         clean_texts = _clean_texts(texts)
         model = self._load_voxcpm_model()
-        output_run_dir = self._create_output_run_dir()
+        output_run_dir = self._create_output_run_dir(role_output)
         sample_rate = int(model.tts_model.sample_rate)
         logger.info(
             "Vox design started: lines=%s cfg=%s steps=%s normalize=%s denoise=%s output_dir=%s",
@@ -477,6 +492,7 @@ class QwenTTSService:
             denoise,
             output_run_dir,
         )
+        report("合成语音")
         wavs = []
         for index, text in enumerate(clean_texts, start=1):
             logger.info("Vox design line started: line=%s/%s text=%s", index, len(clean_texts), _preview(text))
@@ -488,10 +504,12 @@ class QwenTTSService:
                 denoise=denoise,
             )
             wavs.append(wav)
+            report("合成语音", len(wavs))
             logger.info("Vox design line completed: line=%s/%s", index, len(clean_texts))
 
         items = self._write_audio_items(output_run_dir, clean_texts, wavs, sample_rate)
         self._write_metadata(
+            role_output=role_output,
             output_run_dir=output_run_dir,
             engine=ENGINE_VOXCPM,
             mode=MODE_VOX_DESIGN,
@@ -517,6 +535,7 @@ class QwenTTSService:
         inference_timesteps: int = 10,
         normalize: bool = False,
         denoise: bool = False,
+        role_output: RoleOutput | None = None,
     ) -> GenerationResult:
         clean_ref_text = ref_text.strip()
         if not clean_ref_text:
@@ -524,7 +543,7 @@ class QwenTTSService:
 
         clean_texts = _clean_texts(texts)
         model = self._load_voxcpm_model()
-        output_run_dir = self._create_output_run_dir()
+        output_run_dir = self._create_output_run_dir(role_output)
         sample_rate = int(model.tts_model.sample_rate)
         logger.info(
             "Vox Hi-Fi clone started: lines=%s ref_audio=%s cfg=%s steps=%s normalize=%s denoise=%s output_dir=%s",
@@ -536,6 +555,7 @@ class QwenTTSService:
             denoise,
             output_run_dir,
         )
+        report("合成语音")
         wavs = []
         for index, text in enumerate(clean_texts, start=1):
             logger.info("Vox Hi-Fi clone line started: line=%s/%s text=%s", index, len(clean_texts), _preview(text))
@@ -550,10 +570,12 @@ class QwenTTSService:
                 denoise=denoise,
             )
             wavs.append(wav)
+            report("合成语音", len(wavs))
             logger.info("Vox Hi-Fi clone line completed: line=%s/%s", index, len(clean_texts))
 
         items = self._write_audio_items(output_run_dir, clean_texts, wavs, sample_rate)
         self._write_metadata(
+            role_output=role_output,
             output_run_dir=output_run_dir,
             engine=ENGINE_VOXCPM,
             mode=MODE_VOX_HIFI_CLONE,
@@ -574,6 +596,7 @@ class QwenTTSService:
         texts: list[str],
         language: str,
         emotion_instruction: str,
+        role_output: RoleOutput | None = None,
     ) -> GenerationResult:
         clean_texts = [line.strip() for line in texts if line.strip()]
         instruction = emotion_instruction.strip()
@@ -583,7 +606,7 @@ class QwenTTSService:
             raise ValueError("Emotion/style instruction is required for voice design mode.")
 
         model = self._load_voice_design_model()
-        output_run_dir = self._create_output_run_dir()
+        output_run_dir = self._create_output_run_dir(role_output)
         logger.info(
             "Qwen voice design started: lines=%s language=%s output_dir=%s",
             len(clean_texts),
@@ -594,6 +617,7 @@ class QwenTTSService:
         target_text: str | list[str] = clean_texts[0] if len(clean_texts) == 1 else clean_texts
         instruct: str | list[str] = instruction if len(clean_texts) == 1 else [instruction] * len(clean_texts)
 
+        report("合成语音")
         wavs, sample_rate = model.generate_voice_design(
             text=target_text,
             language=languages,
@@ -603,6 +627,7 @@ class QwenTTSService:
 
         items = self._write_audio_items(output_run_dir, clean_texts, wavs, sample_rate)
         self._write_metadata(
+            role_output=role_output,
             output_run_dir=output_run_dir,
             engine=ENGINE_QWEN,
             mode=MODE_VOICE_DESIGN,
@@ -623,6 +648,7 @@ class QwenTTSService:
         language: str,
         emotion_instruction: str,
         design_ref_text: str,
+        role_output: RoleOutput | None = None,
     ) -> GenerationResult:
         clean_texts = [line.strip() for line in texts if line.strip()]
         instruction = emotion_instruction.strip()
@@ -634,7 +660,7 @@ class QwenTTSService:
         if not clean_ref_text:
             raise ValueError("Design reference text is required for voice design then clone mode.")
 
-        output_run_dir = self._create_output_run_dir()
+        output_run_dir = self._create_output_run_dir(role_output)
         design_model = self._load_voice_design_model()
         clone_model = self._load_clone_model()
         logger.info(
@@ -645,6 +671,7 @@ class QwenTTSService:
         )
 
         # Generate one style reference clip with the real instruct API, then reuse it as clone prompt.
+        report("设计参考音色")
         ref_wavs, ref_sample_rate = design_model.generate_voice_design(
             text=clean_ref_text,
             language=language,
@@ -660,6 +687,7 @@ class QwenTTSService:
         )
         languages = self._languages_for_batch(language, len(clean_texts))
         target_text: str | list[str] = clean_texts[0] if len(clean_texts) == 1 else clean_texts
+        report("合成语音")
         wavs, sample_rate = clone_model.generate_voice_clone(
             text=target_text,
             language=languages,
@@ -669,6 +697,7 @@ class QwenTTSService:
 
         items = self._write_audio_items(output_run_dir, clean_texts, wavs, sample_rate)
         self._write_metadata(
+            role_output=role_output,
             output_run_dir=output_run_dir,
             engine=ENGINE_QWEN,
             mode=MODE_VOICE_DESIGN_THEN_CLONE,
@@ -682,7 +711,9 @@ class QwenTTSService:
         logger.info("Qwen design-then-clone completed: outputs=%s output_dir=%s", len(items), output_run_dir)
         return GenerationResult(output_dir=str(output_run_dir), items=items)
 
-    def _create_output_run_dir(self) -> Path:
+    def _create_output_run_dir(self, role_output: RoleOutput | None = None) -> Path:
+        if role_output:
+            return role_output.create(self.output_dir)
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         output_run_dir = self.output_dir / timestamp
         counter = 1
@@ -701,13 +732,14 @@ class QwenTTSService:
         normalized = language.strip() or "Auto"
         return normalized if count == 1 else [normalized] * count
 
-    @staticmethod
     def _write_audio_items(
+        self,
         output_run_dir: Path,
         clean_texts: list[str],
         wavs: list[Any],
         sample_rate: int,
     ) -> list[GeneratedAudio]:
+        report("保存音频")
         items: list[GeneratedAudio] = []
         for index, (original_text, wav) in enumerate(zip(clean_texts, wavs), start=1):
             filename = f"line_{index:03}.wav"
@@ -726,7 +758,7 @@ class QwenTTSService:
                     text=original_text,
                     filename=filename,
                     path=str(audio_path),
-                    url=f"/outputs/{output_run_dir.name}/{filename}",
+                    url=audio_url(self.output_dir, audio_path),
                 )
             )
         return items
@@ -734,6 +766,7 @@ class QwenTTSService:
     @staticmethod
     def _write_metadata(
         *,
+        role_output: RoleOutput | None = None,
         output_run_dir: Path,
         engine: str,
         mode: str,
@@ -760,6 +793,8 @@ class QwenTTSService:
             "emotion_instruction": style_instruction or "",
             "items": [item.__dict__ for item in items],
         }
+        if role_output:
+            metadata["role_name"] = role_output.name
         if generation_params is not None:
             metadata.update(generation_params)
         if emotion_analyses is not None:

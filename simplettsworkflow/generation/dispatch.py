@@ -45,18 +45,22 @@ class GenerationJob:
     gpt: Path | None = None
     sovits: Path | None = None
 
+    def _output_options(self):
+        return {"role_output": self.role_output} if self.role_output else {}
+
     def run(self, service: QwenTTSService) -> GenerationResult:
         if self.mode == MODE_GPT_SOVITS_V2:
             return service.generate_gpt_sovits_v2(
                 texts=self.texts, ref_audio_path=self.ref_audio_path, ref_text=self.ref_text,
                 text_lang=self.text_lang, prompt_lang=self.prompt_lang, gpt=self.gpt, sovits=self.sovits,
+                **self._output_options(),
             )
         if self.mode in {MODE_CLONE, MODE_VOICE_DESIGN, MODE_VOICE_DESIGN_THEN_CLONE}:
             return self._run_qwen(service)
         return self._run_vox(service)
 
     def _run_qwen(self, service: QwenTTSService) -> GenerationResult:
-        options = dict(texts=self.texts, language=self.language, emotion_instruction=self.style)
+        options = dict(texts=self.texts, language=self.language, emotion_instruction=self.style, **self._output_options())
         if self.mode == MODE_CLONE:
             return service.generate_voice_clone(
                 ref_audio_path=self.ref_audio_path, ref_text=self.ref_text, **options,
@@ -68,11 +72,9 @@ class GenerationJob:
     def _run_vox(self, service: QwenTTSService) -> GenerationResult:
         options = dict(
             texts=self.texts, cfg_value=self.cfg_value, inference_timesteps=self.inference_timesteps,
-            normalize=self.normalize, denoise=self.denoise,
+            normalize=self.normalize, denoise=self.denoise, **self._output_options(),
         )
         if self.mode == MODE_SCENE_DUBBING:
-            if self.role_output:
-                options["role_output"] = self.role_output
             if self.reused_analyses is not None:
                 options["reused_analyses"] = self.reused_analyses
             return service.generate_scene_dubbing(

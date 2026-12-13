@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ..generation.progress import report
 from .model_download import resolve_huggingface_file
 from ..settings import EMOTION_MODEL_FILE, EMOTION_MODEL_REPO
 
@@ -118,6 +119,7 @@ class EmotionAnalyzer:
         model = self._load_model()
         analyses: list[EmotionAnalysis] = []
         try:
+            report("情绪分析")
             for item in items:
                 analyses.append(
                     EmotionAnalysis(
@@ -128,6 +130,7 @@ class EmotionAnalyzer:
                         keywords=item.keywords,
                     )
                 )
+                report("情绪分析", len(analyses))
             logger.info(
                 "Emotion analysis batch completed: mode=%s items=%s elapsed=%.2fs",
                 "assisted" if assisted else "auto",

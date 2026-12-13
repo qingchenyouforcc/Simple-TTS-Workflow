@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from simplettsworkflow.engines.emotion import EmotionAnalysis
 from simplettsworkflow.engines.tts import QwenTTSService
 from simplettsworkflow.generation.candidates import CandidateStore
+from simplettsworkflow.generation.dispatch import GenerationJob
 from simplettsworkflow.outputs.paths import RoleOutput
 from simplettsworkflow.outputs.routes import output_router
 
@@ -35,7 +36,8 @@ def test_role_output_and_retry_zip(tmp_path, monkeypatch):
     first = generate(RoleOutput("甲/乙"))
     folder = Path(first.output_dir)
     name = folder.parent.name
-    second = generate(RoleOutput("B", name))
+    second = GenerationJob(mode="vox_design", texts=["Hello"], role_output=RoleOutput("B", name)).run(service)
+    assert second.items[0].url == f"/outputs/{name}/02_B/line_001.wav"
     assert Path(second.output_dir) == folder.parent / "02_B"
     store = CandidateStore(tmp_path)
     original = store.resolve(store.token(first.items[0].path))
@@ -47,6 +49,11 @@ def test_role_output_and_retry_zip(tmp_path, monkeypatch):
     assert [i["role"] for i in batch["items"]] == ["甲/乙", "甲/乙", "B"]
     with ZipFile(BytesIO(api.get(f"/api/outputs/{name}/archive").content)) as archive:
         assert archive.namelist() == ["01_甲_乙/line_001.wav", "01_甲_乙/line_001_v2.wav", "02_B/line_001.wav"]
+
+    url = f"/api/outputs/{name}/archive"
+    with ZipFile(BytesIO(api.get(url, params={"role": "甲/乙"}).content)) as archive:
+        assert archive.namelist() == ["01_甲_乙/line_001.wav", "01_甲_乙/line_001_v2.wav"]
+    assert api.get(url, params={"role": "unknown"}).status_code == 404
 
 
 def test_legacy_outputs_ignore_untrusted_paths(tmp_path):
