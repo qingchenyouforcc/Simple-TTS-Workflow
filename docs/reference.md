@@ -1,0 +1,256 @@
+# Simple TTS Workflow · 技术参考
+
+[返回使用指南](../README.md) · [模式对照](#模式对照) · [音色预设](#音色预设) · [HTTP API](#http-api) · [配置](#配置) · [输出文件](#输出文件)
+
+## 生成模式
+
+### 启用 GPT-SoVITS V2
+
+在“跨语言克隆”里配置好两份权重、参考音频、逐字稿、参考语言和目标语言后，点击“保存为预设…”并自行命名。下次打开工作台，从“V2 自定义预设”中选中名称即可恢复配置，再输入新的目标台词。首次打开从“手动配置”开始，刷新后恢复已保存的配置。
+
+V2 预设单独保存在 `.local-state/gpt-sovits-v2-presets/` 中。工作台记录本机文件的原路径，上传的参考音频会随预设保存。修改表单后可另存为新名称，同名保存会提示冲突。
+
+在“跨语言克隆”中，点击相应行的“选文件…”直接打开 GPT 权重、SoVITS 权重或参考音频。Windows 使用资源管理器样式的系统窗口，可以在地址栏粘贴目录或搜索文件。每种素材分别记住上次浏览的位置。
+
+要在多个候选之间切换，点击“选文件夹”。工作台扫描该目录及子目录，单个匹配自动选中，多个匹配可从列表选择。也可以用“输入路径”直接粘贴本机文件路径。
+
+运行 `uv run python main.py`，选择“跨语言克隆”。GPT 和 SoVITS 权重路径留空时使用内置 V2 权重。使用微调模型时，分别填写配套的 `.ckpt` 和 `.pth` 绝对路径，例如 `D:\Models\角色一\voice.ckpt` 和 `E:\语音模型\voice.pth`。文件可以位于工作台进程可读取的任意目录，直接从原位置加载。
+
+填写 3–10 秒参考音频的本机绝对路径，或上传音频，然后填写逐字稿、参考语言与目标语言。该模式独立于普通音色预设。网页中填写的路径由运行工作台的计算机读取。
+
+首次生成时，工作台自动将 V2 的 GPT、SoVITS、中文 BERT、HuBERT 和发音资源下载到 `models/gpt-sovits-v2/`。模型在本地推理进程中按需加载，同一次运行的后续台词及重新生成会复用已加载的模型。工作台重启后复用磁盘缓存。支持 CUDA，未检测到 CUDA 时使用 CPU。
+
+### 模式对照
+
+| 页面名称 | API `mode` | 引擎 | 参考音频 | 参考文本 | 情绪/语气 |
+| --- | --- | --- | --- | --- | --- |
+| 可控克隆 | `vox_controllable_clone` | VoxCPM2 | 必需 | 不需要 | 可选，作为 VoxCPM2 控制前缀 |
+| 情景配音 | `scene_dubbing` | Qwen3.5 + VoxCPM2 | 必需 | 不需要 | 由 Qwen3.5 逐条生成 |
+| Hi-Fi 克隆 | `vox_hifi_clone` | VoxCPM2 | 必需 | 必需 | 不支持，界面会禁用 |
+| 跨语言克隆 | `gpt_sovits_v2` | GPT-SoVITS V2 | 必需 | 必需 | 不支持 |
+| 参考音频克隆 | `clone` | Qwen3-TTS Base | 必需 | 必需 | 不传给模型，表达主要来自参考音频 |
+| 语音设计 | `vox_design` | VoxCPM2 | 不需要 | 不需要 | 可选 |
+| 语气设计 | `voice_design` | Qwen3-TTS VoiceDesign | 不需要 | 不需要 | 必需 |
+| 设计后复用 | `voice_design_then_clone` | Qwen3-TTS VoiceDesign + Base | 不需要 | 需要设计参考文本 | 必需 |
+
+默认模型：
+
+- VoxCPM2：`openbmb/VoxCPM2`
+- Qwen3-TTS Base：`Qwen/Qwen3-TTS-12Hz-1.7B-Base`
+- Qwen3-TTS VoiceDesign：`Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`
+- 情绪分析：`bartowski/Qwen_Qwen3.5-2B-GGUF` 中的 `Qwen_Qwen3.5-2B-Q4_K_M.gguf`
+
+## 音色预设
+
+VoxCPM2 和 Qwen3-TTS 克隆模式可以从 `role/` 读取音色预设。每个预设放在一个独立子目录中：
+
+```text
+role/
+  alice/
+    preset.json
+    alice.mp3
+```
+
+`preset.json` 格式：
+
+```json
+{
+  "name": "Alice",
+  "reference": "alice.mp3",
+  "reference_text": "这里填写参考音频中实际说出的完整内容。"
+}
+```
+
+规则：
+
+- 配置文件必须是预设子目录中的 `.json` 文件。
+- `name`、`reference` 和 `reference_text` 都不能为空。
+- `reference` 相对当前预设目录解析，且不能指向 `role/` 之外。
+- 支持 `.wav`、`.mp3`、`.flac`、`.m4a` 和 `.ogg`。
+- 重名、配置无效或参考音频不存在的预设会被跳过，并在终端记录原因。
+- 预设参考文本在可控克隆和情景配音中不会参与模型调用，但仍是当前预设格式的必填字段。
+
+仓库提供了 `role/示例预设/` 作为模板；补充真实参考音频后才会出现在页面下拉框中。
+
+## HTTP API
+
+服务提供以下主要入口：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/` | Web 界面 |
+| `GET` | `/api/voice-presets` | 返回当前可用音色预设 |
+| `POST` | `/api/voice-presets` | 用 `name`、`ref_text` 和 `audio` 新建音色预设 |
+| `PUT` | `/api/voice-presets` | 按 `name` 更新 `ref_text`，可选上传 `audio` 替换音频 |
+| `GET` | `/api/voice-presets/audio?name=…` | 试听预设的参考音频 |
+| `GET` | `/api/characters/{key}/audio` | 获取角色独立保存的参考音频 |
+| `GET` | `/api/progress/{key}` | 查询生成请求头 `X-Progress-ID` 对应的进度，任务结束后返回 `null` |
+| `GET` | `/api/outputs` | 返回磁盘批次及其文件 |
+| `GET` | `/api/outputs/{name}/archive` | 下载整批 WAV，可传 `?role=角色名` 限定角色 |
+| `POST` | `/api/outputs/{name}/open` | Windows 本机打开目录，需要 `X-Folder-Picker: 1` |
+| `GET`、`POST` | `/api/characters` | 读取、保存本地角色 |
+| `DELETE` | `/api/characters/{key}` | 删除本地角色 |
+| `POST` | `/api/generate` | 以 `multipart/form-data` 发起生成 |
+| `POST` | `/api/results/retain` | 按候选标识保留选中音频并删除指定的其他候选 |
+
+最小的可控克隆请求：
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8000/api/generate" `
+  -F "mode=vox_controllable_clone" `
+  -F "ref_audio=@C:\path\to\reference.wav" `
+  -F "texts=第一行要生成的内容。`n第二行要生成的内容。" `
+  -F "emotion_instruction=温柔、克制，语速稍慢"
+```
+
+`POST /api/generate` 接受以下表单字段：
+
+| 字段 | 默认值 | 说明 |
+| --- | --- | --- |
+| `mode` | `vox_controllable_clone` | 生成模式，取值见上方模式表 |
+| `scene_dubbing_mode` | `auto` | 情景配音分析方式：`auto` 或 `assisted` |
+| `role_name` | 空 | 角色名，指定后按角色创建子目录 |
+| `output_batch` | 空 | 后续角色可沿用首个角色响应中的批次编号 |
+| `batch_candidate` / `batch_lines` | 空 | 重生成时传原批次候选标识和目标行号 JSON 数组 |
+| `voice_preset` | 空 | 音色预设名称；设置后优先于上传文件 |
+| `ref_audio` | 空 | 参考音频文件 |
+| `ref_text` | 空 | 参考音频逐字文本 |
+| `texts` | 空 | 目标文本或辅助配音条目 |
+| `language` | `Auto` | Qwen3-TTS 使用的语言 |
+| `prompt_lang` / `text_lang` | `auto` | GPT-SoVITS V2 的参考音频 / 目标文本语言，可选 `auto`、`zh`、`yue`、`en`、`ja`、`ko` |
+| `gpt_weights` / `sovits_weights` | 空 | V2 的本机 GPT / SoVITS 权重绝对路径，空值使用相应的内置权重 |
+| `ref_audio_path` | 空 | V2 本机参考音频绝对路径，与上传的 `ref_audio` 二选一 |
+| `emotion_instruction` | 空 | 情绪与语气描述 |
+| `design_ref_text` | 空 | “设计后复用”的参考文本 |
+| `cfg_value` | `2.0` | VoxCPM2 CFG |
+| `inference_timesteps` | `10` | VoxCPM2 推理步数 |
+| `normalize` | `false` | 是否启用文本规范化 |
+| `denoise` | `false` | 是否对参考音频降噪 |
+| `scene_analyses` | 空 | 情景配音重生成时复用的指令 JSON 数组，每项含 `text`、`instruction`；顺序、条数和原句须与目标文本一致，不传则重新分析 |
+
+成功响应包含输出目录、音频列表和可选的情绪分析结果：
+
+```json
+{
+  "output_dir": "C:\\path\\to\\output\\20260731-120000",
+  "items": [
+    {
+      "index": 1,
+      "text": "要生成的内容",
+      "filename": "line_001.wav",
+      "path": "C:\\path\\to\\output\\20260731-120000\\line_001.wav",
+      "url": "/outputs/20260731-120000/line_001.wav",
+      "candidate_id": "<服务返回的候选标识>"
+    }
+  ],
+  "emotion_analyses": []
+}
+```
+
+## 配置
+
+生成次数偏好通过网页“设置”页保存；以下模型、下载和日志配置通过环境变量设置。
+
+### Hugging Face 下载
+
+默认优先复用本地缓存。工作台会检查内置 VoxCPM2 和 Qwen3-TTS 模型的必需文件是否存在且非空。情绪分析的 GGUF 文件也会优先从缓存读取。需要检查远端更新时，启动前将 `SIMPLETTS_HF_CACHE_FIRST` 设为 `0`。
+
+需要下载模型快照且设置了备用源时，工作台按顺序探测目标仓库的版本接口，连接与读取超时各不超过 4 秒。若镜像将请求重定向到备用站，则直接探测备用站。单文件下载使用 Hub 自带的文件检查。遇到 SSL 连接失败或超时会跳过当前站点的应用层重试。离线模式不会探测网络。
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `HF_ENDPOINT` | `https://hf-mirror.com` | 首选下载端点 |
+| `SIMPLETTS_HF_FALLBACK_ENDPOINT` | `https://huggingface.co` | 默认镜像失败时的备用端点；显式指定其他 `HF_ENDPOINT` 后默认不回退 |
+| `HF_HUB_ETAG_TIMEOUT` | `60` | 元数据请求超时秒数 |
+| `HF_HUB_DOWNLOAD_TIMEOUT` | `300` | 文件下载网络超时秒数 |
+| `SIMPLETTS_HF_MAX_WORKERS` | `2` | 快照并发下载数 |
+| `SIMPLETTS_HF_RETRIES` | `3` | 每个端点的最大下载尝试次数 |
+| `SIMPLETTS_HF_CACHE_FIRST` | `1` | 优先使用已缓存的内置模型和单文件 |
+| `HF_HUB_OFFLINE` | 未启用 | 设为 `1` 时只使用本地缓存 |
+
+切换到 Hugging Face 官方源：
+
+```powershell
+$env:HF_ENDPOINT = "https://huggingface.co"
+uv run python main.py
+```
+
+模型下载完成后强制离线运行：
+
+```powershell
+$env:HF_HUB_OFFLINE = "1"
+uv run python main.py
+```
+
+### 模型与运行参数
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `VOXCPM_MODEL` | `openbmb/VoxCPM2` | VoxCPM2 模型 ID 或本地目录 |
+| `VOXCPM_OPTIMIZE` | `true` | 是否启用 VoxCPM2 `torch.compile` 优化 |
+| `VOXCPM_LOAD_DENOISER` | `false` | 是否加载 VoxCPM2 denoiser |
+| `QWEN_TTS_MODEL` | Qwen3-TTS Base 1.7B | Base 模型 ID 或本地目录 |
+| `QWEN_TTS_VOICE_DESIGN_MODEL` | Qwen3-TTS VoiceDesign 1.7B | VoiceDesign 模型 ID 或本地目录 |
+| `QWEN_TTS_DEVICE` | 自动检测 | 设为 `cuda` 可强制 Qwen3-TTS 使用 GPU |
+| `QWEN_TTS_FLASH_ATTENTION` | `1` | 设为 `0` 禁用 FlashAttention；仅在已安装 `flash_attn` 时启用 |
+
+当前锁定的 `voxcpm 2.0.2` 不接受 `device` 参数。即使设置 `VOXCPM_DEVICE`，程序也只会记录警告并忽略它。
+
+### 情绪分析
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `QWEN_EMOTION_MODEL_PATH` | 空 | 本地 GGUF 文件；设置后不从 Hub 下载 |
+| `QWEN_EMOTION_MODEL_REPO` | `bartowski/Qwen_Qwen3.5-2B-GGUF` | GGUF 仓库 |
+| `QWEN_EMOTION_MODEL_FILE` | `Qwen_Qwen3.5-2B-Q4_K_M.gguf` | 仓库内文件名 |
+| `QWEN_EMOTION_N_CTX` | `4096` | llama.cpp 上下文长度 |
+| `QWEN_EMOTION_N_GPU_LAYERS` | `-1` | 卸载到 GPU 的层数，`-1` 表示全部 |
+| `QWEN_EMOTION_MAIN_GPU` | `1` | llama.cpp Vulkan 设备编号；请按本机枚举顺序调整 |
+
+### 日志
+
+`SIMPLETTS_LOG_LEVEL` 默认为 `INFO`。终端会记录请求、模型下载与加载、情绪分析、逐行生成、文件写入和耗时。查看静态资源请求等更详细信息：
+
+```powershell
+$env:SIMPLETTS_LOG_LEVEL = "DEBUG"
+uv run python main.py
+```
+
+## 输出文件
+
+普通生成沿用时间戳目录。分角色生成在时间戳后追加批次编号，再按角色分目录。输出库读取生成目录的 metadata.json 和仍存在的音频，跳过无关文件夹。
+
+```text
+output/
+  20260731-120000/
+    line_001.wav
+    line_002.wav
+    metadata.json
+  20261213-123456-abcde123/
+    01_Vedal/
+      line_001.wav
+      line_001_v2.wav
+      metadata.json
+    02_Neuro/
+      line_001.wav
+      metadata.json
+  20260731-120000-01/
+    line_001.wav
+    metadata.json
+```
+
+## 注意事项
+
+- Qwen3-TTS Base 的克隆接口没有独立的 `instruct` 参数。不要把“用伤感的语气说”等提示拼到目标文本前，否则它会被当作正文朗读。
+- VoxCPM2 Hi-Fi 克隆路径会忽略语气控制，因此该模式在界面中禁用情绪与语气字段。
+- 模型会在首次使用对应模式时下载；Qwen3-TTS 会先下载完整仓库快照，再从本地路径加载。
+- 本服务默认只监听 `127.0.0.1`，没有用户认证。若修改为公网监听，请自行增加访问控制、上传限制和反向代理。
+
+## 参考
+
+- [VoxCPM2 Quick Start](https://voxcpm.readthedocs.io/en/latest/quickstart.html)
+- [VoxCPM2 Usage Guide](https://voxcpm.readthedocs.io/en/latest/usage_guide.html)
+- [VoxCPM2 API Reference](https://voxcpm.readthedocs.io/en/latest/reference/api.html)
+- [Qwen3-TTS 1.7B Base 模型卡](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base)
+- [Qwen3-TTS 1.7B VoiceDesign 模型卡](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign)
+- [Qwen3-TTS GitHub](https://github.com/QwenLM/Qwen3-TTS)
