@@ -159,3 +159,48 @@ textarea:focus, select:focus, input:focus { border-color: var(--primary); outlin
 .section-heading { gap: 10px }
 .section-heading > .icon { color: var(--primary); width: 21px; height: 21px }
 option { background: var(--surface) }
+
+.generation-progress {
+  height: 5px;
+  border-radius: 6px;
+  background: var(--border);
+  overflow: hidden;
+  position: relative;
+  margin: 0 0 13px;
+}
+.results-panel .generation-progress { margin: 16px 0 -6px }
+.generation-progress::before, .generation-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--primary);
+}
+.generation-progress::before { width: var(--done, 0%) }
+.generation-progress::after {
+  width: 32%;
+  opacity: .6;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  animation: generation-pulse 1.6s ease-in-out infinite;
+}
+@keyframes generation-pulse {
+  from { transform: translateX(-100%) }
+  to { transform: translateX(315%) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .generation-progress::after { animation: none; width: 100%; opacity: .18 }
+}
+
+#startup-error {
+  width: min(420px, 90vw);
+  margin: auto;
+  padding: 24px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+#startup-error::backdrop { background: rgb(0 0 0 / 50%); }
+#startup-error h2 { font-size: 18px; }
+#startup-error p { margin: 12px 0 20px; color: var(--text-soft); }
+#startup-error button { padding: 10px 16px; border-radius: 8px; background: var(--surface-soft); color: var(--text); }

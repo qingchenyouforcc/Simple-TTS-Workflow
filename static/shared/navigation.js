@@ -37,14 +37,14 @@ function applyTheme(theme) {
   themeToggle.setAttribute("aria-label", theme === "dark" ? "切换到浅色主题" : "切换到深色主题");
 }
 
-function showView(view) {
+export function showView(view) {
   currentView = view;
   for (const panel of viewPanels) {
     panel.hidden = panel.dataset.viewPanel !== view;
   }
 
   for (const audio of document.querySelectorAll("audio")) audio.pause();
-  for (const [name, button] of Object.entries({studio: studioNav, results: resultsNav, library: libraryNav})) {
+  for (const [name, button] of Object.entries({studio: studioNav, roles: document.querySelector("#roles-nav"), results: resultsNav, library: libraryNav})) {
     if (name === view) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }

@@ -25,17 +25,29 @@ export function splitInputs(data) {
 }
 
 export function createGeneration({
-  storage = resultStorage, request = fetch, onChange, onBusy, onStatus: setResultState, notify: showToast,
+  getRoles = () => [], storage = resultStorage, onDirty, request = fetch, onChange, onBusy, onStatus: setResultState, notify: showToast,
 }) {
   const state = {
     resultGroups: [], lastGenerationData: null, generationInProgress: false,
     restoringResults: false, regenerationCount: 3,
   };
 
-  // Keep each role's latest batch in memory. Switching tabs never writes to IndexedDB.
+  // Role identity links each draft to its own takes, even when voices are shared.
   const batches = new WeakMap();
   const plain = {};
   let workspace = plain;
+
+  // Results can browse other roles without changing the draft or monitor.
+  function availableBatches() {
+    const keys = new Set([plain, ...getRoles(), workspace]);
+    return Array.from(keys, key => key === workspace ? state : batches.get(key))
+      .filter(batch => batch?.resultGroups.length);
+  }
+
+  function owner(group) {
+    if (!group) return state;
+    return availableBatches().find(batch => batch.resultGroups.includes(group));
+  }
 
   function switchWorkspace(role) {
     const next = role || plain;
@@ -57,16 +69,33 @@ export function createGeneration({
     onBusy(value);
   }
 
+  function captureBatches(roles) {
+    return [plain, ...roles].map(key => {
+      const batch = key === workspace ? state : batches.get(key);
+      return batch?.resultGroups.length ? snapshotResults(batch) : null;
+    });
+  }
+
+  async function restoreBatches(roles, saved) {
+    const [ordinary, ...recordings] = await Promise.all(saved.map(restoreSnapshot));
+    roles.forEach((role, index) => {
+      if (recordings[index]) batches.set(role, recordings[index]);
+    });
+    if (ordinary) Object.assign(state, ordinary);
+    onChange(state.resultGroups);
+  }
+
   function changed(group) {
     onChange(state.resultGroups, group);
+    if (onDirty) return onDirty();
     storage.save(snapshotResults(state)).catch(() => showToast("本地保存失败，请先下载需要的音频。"));
   }
 
-  async function restore() {
+  async function restore(snapshot) {
     state.restoringResults = true;
     onBusy(true);
     try {
-      const saved = await restoreSnapshot(await storage.load());
+      const saved = await restoreSnapshot(snapshot ?? await storage.load());
       if (!saved) return;
       Object.assign(state, saved);
       onChange(state.resultGroups);
@@ -80,15 +109,17 @@ export function createGeneration({
   }
 
   function select(group, index) {
-    if (state.generationInProgress || !state.resultGroups.includes(group) || !group.versions[index]) return;
+    if (state.generationInProgress || !owner(group) || !group.versions[index]) return;
     group.selected = index;
     changed(group);
   }
 
-  function clear() {
+  function clear(group) {
+    const batch = owner(group);
+    if (!batch) return;
     if (state.generationInProgress || state.restoringResults) return;
-    state.lastGenerationData = null;
-    state.resultGroups = [];
+    batch.lastGenerationData = null;
+    batch.resultGroups = [];
     changed();
     setResultState("idle", "等待生成");
   }
@@ -134,7 +165,8 @@ export function createGeneration({
     let count = 0;
     try {
       for (const [index, { role, data }] of jobs.entries()) {
-        setResultState("loading", (index + 1) + "/" + jobs.length + " · 正在生成 " + role.name, "请保持页面开启");
+        setResultState("loading", (index + 1) + "/" + jobs.length + " · 正在生成 " + role.name,
+          "请保持页面开启", { processed: index, total: jobs.length });
         try {
           if (outputBatch) data.set("output_batch", outputBatch);
           const result = await runRole(data, role.name);
@@ -144,33 +176,33 @@ export function createGeneration({
           if (workspace === role) {
             Object.assign(state, result.batch);
             changed();
-          }
+          } else changed();
         } catch (error) {
           errors.push(role.name + " · " + error.message);
         }
       }
       const label = (jobs.length - errors.length) + "/" + jobs.length + " 个角色完成，共 " + count + " 条音频";
-      setResultState(errors.length ? "error" : "success", label, [label, ...errors].join("\n"));
+      setResultState(errors.length ? "error" : "success", label, errors.join("\n"));
       showToast(label + (errors.length ? "，请检查失败角色" : "，可在输出库查看"));
     } finally {
       setLoading(false);
     }
   }
 
-  async function generateAudio(data, role = "") {
+  async function generateAudio(data, role = "", target = state) {
     if (state.restoringResults || state.generationInProgress) {
       return;
     }
-    const appending = data === state.lastGenerationData && state.resultGroups.length > 0;
+    const appending = data === target.lastGenerationData && target.resultGroups.length > 0;
     setLoading(true);
     setResultState("loading", "正在生成", generationHint(data, appending));
 
     try {
-      const { batch } = await runRole(data, role, appending ? state.resultGroups : null);
-      Object.assign(state, batch);
+      const { batch } = await runRole(data, role, appending ? target.resultGroups : null);
+      Object.assign(target, batch);
       changed();
       setResultState("success", "生成完成");
-      showToast("已生成 " + state.resultGroups.length + " 个音频");
+      showToast("已生成 " + target.resultGroups.length + " 个音频");
     } catch (error) {
       setResultState("error", "生成失败", error.message || "生成失败，请稍后重试。");
     } finally {
@@ -179,9 +211,10 @@ export function createGeneration({
   }
 
   async function regenerateOne(group) {
-    if (state.restoringResults || state.generationInProgress || !state.lastGenerationData) return;
+    const batch = owner(group);
+    if (state.restoringResults || state.generationInProgress || !batch?.lastGenerationData) return;
     const data = new FormData();
-    for (const [key, value] of state.lastGenerationData.entries()) data.append(key, value);
+    for (const [key, value] of batch.lastGenerationData.entries()) data.append(key, value);
     data.set("texts", group.input);
     const count = state.regenerationCount;
     let completed = 0;
@@ -189,7 +222,8 @@ export function createGeneration({
     try {
       const requestData = regenerationData(data, [group]);
       for (let attempt = 1; attempt <= count; attempt += 1) {
-        setResultState("loading", "第 " + group.index + " 条 · 正在生成 " + attempt + "/" + count);
+        setResultState("loading", "第 " + group.index + " 条 · 正在生成 " + attempt + "/" + count,
+          undefined, { processed: completed, total: count });
         const response = await request("/api/generate", { method: "POST", body: requestData });
         const payload = await parseResponse(response);
         if (!response.ok) throw new Error(payload.detail || "重新生成失败，请重试。");
@@ -211,7 +245,7 @@ export function createGeneration({
   function regenerationData(data, groups) {
     const copy = new FormData();
     for (const [key, value] of data.entries()) copy.append(key, value);
-    const anchor = data.get("batch_candidate") || state.resultGroups[0]?.versions[0]?.item?.candidate_id;
+    const anchor = data.get("batch_candidate") || owner(groups[0])?.resultGroups[0]?.versions[0]?.item?.candidate_id;
     if (anchor) {
       copy.set("batch_candidate", anchor);
       copy.set("batch_lines", JSON.stringify(groups.map(group => group.index)));
@@ -228,9 +262,11 @@ export function createGeneration({
     return copy;
   }
 
-  async function retainSelectedCandidates() {
+  async function retainSelectedCandidates(group) {
+    const batch = owner(group);
+    if (!batch) return;
     if (state.restoringResults || state.generationInProgress) return;
-    const groups = state.resultGroups.filter((group) => group.versions.length > 1).map((group) => ({
+    const groups = batch.resultGroups.filter((group) => group.versions.length > 1).map((group) => ({
       selected: group.versions[group.selected].item.candidate_id,
       discard: group.versions.filter((_, index) => index !== group.selected).map((version) => version.item.candidate_id),
     }));
@@ -247,10 +283,12 @@ export function createGeneration({
       });
       const payload = await parseResponse(response);
       if (!response.ok) throw new Error(payload.detail || "清理失败，请重试。");
-      for (const group of state.resultGroups) {
+      for (const group of batch.resultGroups) {
         group.versions = [group.versions[group.selected]];
         group.selected = 0;
       }
+      const anchor = batch.resultGroups[0]?.versions[0]?.item.candidate_id;
+      if (anchor) batch.lastGenerationData?.set("batch_candidate", anchor);
       changed();
       setResultState("success", "已保留选中版本");
       showToast("已删除 " + payload.removed + " 个未选中的候选音频");
@@ -263,12 +301,14 @@ export function createGeneration({
   }
 
 
-  function retryBatch() {
-    if (state.lastGenerationData) return generateAudio(state.lastGenerationData);
+  function retryBatch(group) {
+    const batch = owner(group);
+    if (batch?.lastGenerationData) return generateAudio(batch.lastGenerationData, "", batch);
   }
 
   return {
-    state, restore, select, clear, switchWorkspace, generateAll, generateAudio, regenerateOne, retainSelectedCandidates, retryBatch,
+    refreshResults() { onChange(state.resultGroups); },
+    state, availableBatches, restore, captureBatches, restoreBatches, select, clear, switchWorkspace, generateAll, generateAudio, regenerateOne, retainSelectedCandidates, retryBatch,
     setCount(count) { state.regenerationCount = count; },
     get busy() { return state.generationInProgress || state.restoringResults; },
   };

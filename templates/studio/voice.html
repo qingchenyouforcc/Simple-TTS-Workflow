@@ -1,0 +1,12 @@
+<dialog id="voice-dialog" aria-labelledby="voice-title">
+  <form id="voice-form">
+    <h2 id="voice-title">新建音色预设</h2>
+    <p>音色保存在本机，可供多个角色使用。</p>
+    <label>音色名称<input type="text" name="name" maxlength="48" required placeholder="例如 Neuro · 日常"></label>
+    <label>参考音频<input type="file" name="audio" accept=".wav,.mp3,.flac,.m4a,.ogg" required></label>
+    <audio controls hidden></audio>
+    <label>参考逐字稿<textarea name="ref_text" rows="4" placeholder="填写音频中实际说出的内容" required></textarea></label>
+    <p role="alert"></p>
+    <footer><button type="button" class="secondary-button">取消</button><button type="submit" class="primary-button">保存音色预设</button></footer>
+  </form>
+</dialog>

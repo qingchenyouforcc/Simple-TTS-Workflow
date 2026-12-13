@@ -7,15 +7,18 @@
     <meta name="theme-color" content="#16251e" />
     <title>Simple TTS Workflow · Voice Studio</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2316251e'/%3E%3Cpath d='M18 26v12M25 18v28M32 23v18M39 14v36M46 26v12' stroke='%23fff7eb' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/static/preferences/preferences.css" />
-    <link rel="stylesheet" href="/static/studio/assets.css" />
-    <link rel="stylesheet" href="/static/results/results.css" />
-    <link rel="stylesheet" href="/static/shared/base.css" />
-    <link rel="stylesheet" href="/static/studio/workspace.css" />
-    <link rel="stylesheet" href="/static/monitor/player.css" />
-    <link rel="stylesheet" href="/static/shared/responsive.css" />
-    <link rel="stylesheet" href="/static/script/roles.css" />
-    <link rel="stylesheet" href="/static/library/library.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/preferences/preferences.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/studio/assets.css" />
+
+    <link rel="stylesheet" href="{{ asset_base }}/shared/base.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/studio/workspace.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/monitor/player.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/shared/responsive.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/script/roles.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/library/library.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/script/profiles.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/recordings/controls.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/results/results.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -25,18 +28,19 @@
           <div class="brand"><span><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></span>Simple TTS <em>Studio</em></div>
           <nav aria-label="工作区">
             <button id="studio-nav" aria-current="page"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM15 5v14M6 12h1m2-3v6m3-4v2"/></svg>配音工作台</button>
+            <button id="roles-nav"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-2a7 6 0 0 1 14 0v2m0-16a4 4 0 0 1 0 8m3 2q3 1 3 6"/></svg>角色</button>
             <button id="results-nav"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM3 11h18"/></svg>生成结果<span id="results-count" hidden></span></button>
             <button id="library-nav"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 4h18v5H3zM5 9v11h14V9m-9 4h4"/></svg>输出库</button>
           </nav>
           <div class="utilities">
             <span class="local"><i></i>本地运行</span>
-            <button id="theme-toggle" aria-label="切换主题"><span class="theme-icon"></span></button>
+            <button id="theme-toggle" aria-label="切换主题"><span class="theme-icon">◐</span></button>
             <button id="open-settings" aria-label="偏好设置" title="偏好设置"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M10 3h4l1 2 2 1 2-.2 2 3-1 2v2l1 2-2 3-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3 1-2v-2L3 9l2-3 2 .2 2-1zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg></button>
           </div>
         </header>
         <main class="content-shell">
           <section id="studio-view" class="app-view" data-view-panel="studio" aria-labelledby="page-title">
-            <form id="tts-form" novalidate>
+            <form id="tts-form" inert novalidate>
               <input id="mode-select" name="mode" type="hidden" value="vox_controllable_clone" />
 
               <div class="workspace">
@@ -49,6 +53,7 @@
             </form>
           </section>
 
+          {% include "views/roles.html" %}
           {% include "views/results.html" %}
           {% include "views/library.html" %}
           {% include "views/preferences.html" %}
@@ -58,9 +63,23 @@
     </div>
 
     {% include "studio/assets.html" %}
-    {% include "studio/roles.html" %}
+    {% include "studio/voice.html" %}
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <script type="module" src="/static/app.js?v=studio5"></script>
+    <dialog id="startup-error" aria-labelledby="startup-title">
+      <h2 id="startup-title">工作台加载失败</h2>
+      <p>请刷新页面。如果仍然失败，请重启本地服务后再试。</p>
+      <button type="button">重新加载</button>
+    </dialog>
+    <script>
+      window.addEventListener("load", () => {
+        if (document.documentElement.dataset.studioReady) return;
+        document.querySelector("#save-workspace span").textContent = "未恢复";
+        const dialog = document.getElementById("startup-error");
+        dialog.querySelector("button").onclick = () => location.reload();
+        dialog.showModal();
+      });
+    </script>
+    <script type="module" src="{{ asset_base }}/app.js"></script>
   </body>
 </html>

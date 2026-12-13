@@ -1,27 +1,36 @@
-<section id="library" data-view-panel="library" class="app-view" hidden aria-label="输出库">
-  <header>
-    <div><h1>输出库</h1><p id="lib-info" role="status"></p></div>
-    <button id="lib-refresh">刷新目录</button>
+<section id="library" data-view-panel="library" class="app-view recordings-view" hidden aria-label="输出库">
+  <header class="workspace-header">
+    <div><h1>输出库</h1><p id="lib-info" class="workspace-description" role="status"></p></div>
+    <div class="track-actions">
+      <button id="lib-results" class="secondary-button">← 生成结果</button>
+      <button id="lib-refresh" class="secondary-button">↻ 刷新目录</button>
+    </div>
   </header>
-  <div class="lib-grid">
-    <aside>
-      <input type="search" id="lib-search" aria-label="搜索批次、角色或台词" placeholder="搜索批次、角色或台词" />
-      <button id="lib-stars" aria-pressed="false">☆ 只看收藏</button>
-      <div id="lib-list"></div>
-    </aside>
-    <article>
-      <p id="lib-empty">正在读取本地音频…</p>
-      <div id="lib-detail" hidden>
-        <header>
-          <h2 id="lib-title"></h2>
-          <button id="lib-star"></button>
-          <button id="lib-rename">改显示名</button>
-          <a download id="lib-zip">整批下载 ZIP</a>
-        </header>
-        <div class="lib-path"><code id="lib-path"></code><button id="lib-open">打开文件夹</button><button id="lib-copy">复制路径</button></div>
-        <div class="lib-filter"><select id="lib-role" aria-label="筛选角色"></select><span id="lib-count"></span></div>
-        <div id="lib-files"></div>
-      </div>
-    </article>
+  <div class="panel">
+    <div class="track-tools">
+      <div id="lib-role" class="role-tabs" role="group" aria-label="跨批次筛选角色"></div>
+      <input type="search" id="lib-search" class="track-search" aria-label="搜索批次、角色或台词" placeholder="搜索批次、角色或台词" />
+    </div>
+    <div class="lib-grid">
+      <aside>
+        <div class="track-tools"><b id="lib-batches"></b><button id="lib-stars" aria-pressed="false">☆ 只看收藏</button></div>
+        <div id="lib-list"></div>
+      </aside>
+      <article>
+        <p id="lib-empty" class="track-empty">正在读取本地音频…</p>
+        <div id="lib-detail" hidden>
+          <header class="track-tools">
+            <div><h2 id="lib-title"></h2><small id="lib-count"></small></div>
+            <div class="track-actions">
+              <button id="lib-star"></button>
+              <button id="lib-rename">改显示名</button>
+              <a download id="lib-zip" class="track-primary">整批下载 ZIP</a>
+            </div>
+          </header>
+          <div class="lib-path"><code id="lib-path"></code><button id="lib-open">打开文件夹</button><button id="lib-copy">复制路径</button></div>
+          <div id="lib-files"></div>
+        </div>
+      </article>
+    </div>
   </div>
 </section>

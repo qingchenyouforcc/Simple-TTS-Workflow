@@ -1,0 +1,28 @@
+{% macro mode_options(roles=false) %}
+{% for id, title, caption, icon in [
+    ('vox_controllable_clone', '可控克隆', 'VoxCPM2 · 推荐', 'M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4'),
+    ('scene_dubbing', '情景配音', 'Qwen3.5 + VoxCPM2', 'M3 5h18v14H3zM9 5v14M3 10h6m-6 4h6m6-9v14m0-9h6m-6 4h6'),
+    ('vox_hifi_clone', 'Hi-Fi 克隆', 'VoxCPM2 · 高相似度', 'M4 16v-4a8 8 0 0 1 16 0v4M4 13h4v7H5l-1-1zM20 13h-4v7h3l1-1z'),
+    ('clone', '参考音频克隆', 'Qwen3-TTS', 'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6'),
+    ('gpt_sovits_v2', '跨语言克隆', 'GPT-SoVITS V2', 'M3 6h12M9 3v3m4 0Q11 14 3 17m3-8 6 6m0 6 5-12 5 12m-8-4h6'),
+    ('vox_design', '语音设计', 'VoxCPM2', 'M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4ZM19 2v6m-3-3h6'),
+    ('voice_design', '语气设计', 'Qwen3-TTS', 'M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4v4m7 2v4M8 16v4'),
+    ('voice_design_then_clone', '设计后复用', 'Qwen3-TTS · 批量一致', 'M8 8h12v12H8zM4 16V4h12')
+] %}
+  {% if roles %}
+    <label class="engine-card">
+      <input type="radio" name="engine" value="{{ id }}" {% if id == 'scene_dubbing' %}checked{% endif %}>
+  {% else %}
+    {% if loop.first or loop.index == 6 %}
+      {% if not loop.first %}</div>{% endif %}
+      <div class="nav-group">
+      <p class="nav-group-label">{{ "声音克隆" if loop.first else "声音设计" }}</p>
+    {% endif %}
+    <button class="nav-item" type="button" data-mode-value="{{ id }}">
+  {% endif %}
+    <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="{{ icon }}"/></svg>
+    <span>{{ title }}<small>{{ caption }}</small></span>
+  {% if roles %}</label>{% else %}</button>{% endif %}
+{% endfor %}
+{% if not roles %}</div>{% endif %}
+{% endmacro %}

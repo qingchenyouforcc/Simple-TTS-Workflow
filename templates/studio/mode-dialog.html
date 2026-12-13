@@ -1,37 +1,9 @@
+{% from "studio/mode-options.html" import mode_options %}
 <dialog id="app-sidebar" aria-labelledby="mode-heading">
   <header><h2 id="mode-heading">选择配音模式</h2>
     <button id="sidebar-close" type="button" aria-label="关闭模式选择"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
   </header>
   <nav class="sidebar-nav" aria-label="功能导航">
-          <div class="nav-group">
-            <p class="nav-group-label">声音克隆</p>
-            <button class="nav-item is-active" type="button" data-mode-value="vox_controllable_clone" aria-current="page">
-              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg><span>可控克隆<small>VoxCPM2 · 推荐</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="scene_dubbing">
-              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14M3 10h6m-6 4h6m6-9v14m0-9h6m-6 4h6"/></svg><span>情景配音<small>Qwen3.5 + VoxCPM2</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="vox_hifi_clone">
-              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 16v-4a8 8 0 0 1 16 0v4M4 13h4v7H5l-1-1zM20 13h-4v7h3l1-1z"/></svg><span>Hi-Fi 克隆<small>VoxCPM2 · 高相似度</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="clone">
-              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></svg><span>参考音频克隆<small>Qwen3-TTS</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="gpt_sovits_v2">
-              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 6h12M9 3v3m4 0Q11 14 3 17m3-8 6 6m0 6 5-12 5 12m-8-4h6"/></svg><span>跨语言克隆<small>GPT-SoVITS V2</small></span>
-            </button>
-          </div>
-          <div class="nav-group">
-            <p class="nav-group-label">声音设计</p>
-            <button class="nav-item" type="button" data-mode-value="vox_design">
-              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M10 4Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 4ZM19 2v6m-3-3h6"/></svg><span>语音设计<small>VoxCPM2</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="voice_design">
-              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4v4m7 2v4M8 16v4"/></svg><span>语气设计<small>Qwen3-TTS</small></span>
-            </button>
-            <button class="nav-item" type="button" data-mode-value="voice_design_then_clone">
-              <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M8 8h12v12H8zM4 16V4h12"/></svg><span>设计后复用<small>Qwen3-TTS · 批量一致</small></span>
-            </button>
-          </div>
+    {{ mode_options() }}
   </nav>
 </dialog>

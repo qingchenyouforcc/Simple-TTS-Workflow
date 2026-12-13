@@ -1,29 +1,60 @@
 // IndexedDB preserves uploaded reference audio as well as candidate metadata.
-export const resultStorage = (() => {
+const record = (() => {
   let database;
   function open() {
-    if (!database) database = new Promise((resolve, reject) => {
+    if (database) return database;
+    database = new Promise((resolve, reject) => {
       const request = indexedDB.open("simple-tts-workspace", 1);
+      let failed = false;
+      const timeout = setTimeout(() => fail(new Error("本地存储打开超时")), 8000);
+      function fail(error) {
+        failed = true;
+        clearTimeout(timeout);
+        reject(error);
+      }
       request.onupgradeneeded = () => request.result.createObjectStore("workspace");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      request.onblocked = () => reject(new Error("本地存储被其他页面占用"));
+      request.onsuccess = () => {
+        clearTimeout(timeout);
+        const db = request.result;
+        if (failed) return db.close();
+        db.onversionchange = db.onclose = () => {
+          database = null;
+          db.close();
+        };
+        resolve(db);
+      };
+      request.onerror = () => fail(request.error);
+      request.onblocked = () => fail(new Error("本地存储被其他页面占用"));
+    }).catch(error => {
+      database = null;
+      throw error;
     });
     return database;
   }
-  async function access(mode, value) {
+  async function access(key, mode, value) {
     const db = await open();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction("workspace", mode);
       const store = transaction.objectStore("workspace");
-      const request = mode === "readonly" ? store.get("results") : store.put(value, "results");
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error || new Error("本地保存已中断"));
+      const request = mode === "readonly" ? store.get(key) : store.put(value, key);
+      const timer = mode === "readonly" ? setTimeout(() => {
+        reject(new Error("读取本地工作区超时"));
+      }, 10000) : undefined;
+      transaction.oncomplete = () => {
+        clearTimeout(timer);
+        resolve(request.result);
+      };
+      transaction.onerror = transaction.onabort = () => {
+        clearTimeout(timer);
+        reject(transaction.error || new Error("本地读写已中断"));
+      };
     });
   }
-  return { load: () => access("readonly"), save: (value) => access("readwrite", value) };
+  return key => ({ load: () => access(key, "readonly"), save: value => access(key, "readwrite", value) });
 })();
+
+export const resultStorage = record("results");
+export const roleStorage = record("role-profiles");
 
 
 export function snapshotResults({ resultGroups, lastGenerationData }) {
@@ -48,7 +79,7 @@ export async function restoreSnapshot(snapshot) {
         data.set("batch_candidate", original.item.candidate_id);
       }
       const url = original.item.url.replace(/[^/]+$/, "metadata.json");
-      const metadata = await (await fetch(url, { cache: "no-store" })).json();
+      const metadata = await (await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) })).json();
       for (const version of versions) {
         const moved = metadata.items.find(item => item.previous_url === version.item.url);
         if (moved) {

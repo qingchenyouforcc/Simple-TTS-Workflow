@@ -1,0 +1,59 @@
+.recordings-view { max-width: 1340px; margin: 14px auto; overflow-wrap: anywhere }
+.recordings-view .workspace-header { margin-bottom: 20px; flex-wrap: wrap }
+.recordings-view .workspace-description { font-size: 13px; color: var(--text-faint) }
+.recordings-view .panel { padding: 0; overflow: clip }
+.track-tools, .role-tabs, .track-actions, .track-player, .track-meta {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.track-tools { justify-content: space-between; gap: 12px }
+.recordings-view .panel > .track-tools { padding: 16px 22px; border-bottom: 1px solid var(--border) }
+.recordings-view button, .track-primary, .track-download {
+  min-height: 34px; padding: 6px 10px; font-size: 13px; border-radius: 8px; text-decoration: none;
+}
+.recordings-view .track-primary { background: var(--lime); color: #192619; font-weight: 650; padding: 9px 15px }
+.recordings-view .track-primary:hover { background: #cafc91; color: #192619 }
+.recordings-view button[aria-pressed=true] { background: var(--primary-soft); color: var(--primary) }
+.role-tabs { flex: 1 1 360px; gap: 5px }
+.role-tabs button { font-weight: 600; border: 1px solid transparent; color: var(--text-soft) }
+.role-tabs button[aria-pressed=true] { border-color: color-mix(in srgb,var(--primary) 36%,transparent) }
+.role-tabs span { font-size: 12px; font-variant-numeric: tabular-nums; opacity: .8 }
+.track-search { padding: 10px 14px; width: min(100%, 290px); border-radius: 9px; margin-left: auto; background: var(--surface-soft); border: 1px solid var(--border); font-size: 13px }
+.recording {
+  display: grid; grid-template-columns: 32px minmax(0,1fr) minmax(225px,25%) auto;
+  gap: 18px; padding: 18px 22px; align-items: center; border-top: 1px solid var(--border);
+}
+.recording:first-child { border-top: 0 }
+.recording:hover { background: color-mix(in srgb, var(--surface-soft) 65%, transparent) }
+.recording.playing { box-shadow: inset 3px 0 var(--primary); background: color-mix(in srgb, var(--primary-soft) 42%, transparent) }
+.track-index { color: var(--text-faint); font: 13px Consolas, monospace; text-align: center }
+.recording-copy { min-width: 0 }
+.recording-copy > strong { font-size: 15px; font-weight: 550; line-height: 1.55; white-space: pre-line }
+.track-meta { color: var(--text-faint); font-size: 12px; margin-top: 6px }
+.track-meta b { font-weight: 600; color: var(--primary) }
+.track-player { flex-wrap: nowrap; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-soft); gap: 10px }
+.track-player input { width: 100%; min-width: 36px; height: 4px; margin: 0; cursor: pointer }
+.track-player span { min-width: 32px }
+.recordings-view .track-play, .track-download { display: grid; place-items: center; width: 34px; height: 34px; flex-shrink: 0; padding: 0; background: var(--surface-soft); color: var(--text) }
+.recordings-view .track-play { border-radius: 50%; font-size: 12px }
+.playing .track-play, .track-download:hover { background: var(--primary-soft); color: var(--primary) }
+.track-download { font-size: 19px }
+.track-empty { padding: 90px 16px; text-align: center; color: var(--text-faint) }
+@media (max-width: 920px) {
+  .recording { grid-template-columns: minmax(0,1fr) auto; gap: 14px; padding: 16px }
+  .track-index { display: none }
+  .recording-copy { grid-column: 1/-1 }
+  .track-player { max-width: 360px }
+}
+@media (max-width: 740px) {
+  .recordings-view .panel > .track-tools { padding: 12px }
+  .track-search { width: 100% }
+  .track-actions { gap: 4px }
+}
+@media (max-width: 480px) {
+  .recording { grid-template-columns: minmax(0,1fr); gap: 10px }
+  .recording > .track-actions { justify-content: flex-end }
+}
+
+.recording:focus { outline: 0; box-shadow: inset 3px 0 var(--primary); background: var(--surface-soft) }
+.recordings-view .take-link { min-height: 24px; font-size: 12px; padding: 2px 8px; background: var(--surface-soft) }
+.take-link.chosen { color: var(--primary); background: var(--primary-soft) }

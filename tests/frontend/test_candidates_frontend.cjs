@@ -80,6 +80,7 @@ test('configured retries run sequentially and preserve partial success', async (
   const c = harness();
   c.state.regenerationCount = 3;
   const group = {index: 1, input: 'hello', selected: 0, versions: [{number: 1, item: {}}]};
+  c.state.resultGroups = [group];
   let calls = 0;
   c.fetch = async () => {
     calls++;
@@ -108,6 +109,7 @@ test('scene retries freeze the selected delivery for every attempt', async () =>
     {number: 1, item: {text: 'Ow!'}, analysis: {instruction: 'old'}},
     {number: 2, item: {text: 'Ow!'}, analysis: {instruction: 'selected delivery'}},
   ]};
+  c.state.resultGroups = [group];
   let calls = 0;
   c.fetch = async (_, options) => {
     calls++;

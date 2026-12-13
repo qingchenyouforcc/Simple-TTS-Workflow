@@ -1,7 +1,7 @@
 .scene-mode-panel .scene-mode-switch { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px }
 .scene-mode-switch small { font-weight: 400; color: var(--text-faint) }
 .scene-mode-switch button { font-size: 13px }
-#role-bar, #role-tabs, #role-dialog header, #role-dialog footer { display: flex; align-items: center; gap: 6px }
+#role-bar, #role-tabs { display: flex; align-items: center; gap: 6px }
 #role-bar { margin-top: 12px; flex-wrap: wrap; font-size: 12px }
 #role-tabs { overflow: auto; flex: 1; scrollbar-width: thin }
 #role-bar button { padding: 0 9px; min-height: 34px; white-space: nowrap; color: var(--text-soft) }
@@ -11,17 +11,6 @@
 #role-voice, .editing-role .plain-voice, .editing-role .scene-mode-panel .subheading { display: none }
 .subheading h3 .plain-voice { font: inherit; color: inherit }
 .editing-role #role-voice { display: inline; color: var(--primary); font-size: 14px; font-weight: 600; overflow-wrap: anywhere }
-#role-dialog { width: min(555px,94vw); background: var(--surface); border: 1px solid var(--border); padding: 24px; border-radius: 16px; color: var(--text) }
-#role-dialog::backdrop { background: #060809b8; backdrop-filter: blur(5px) }
-#role-dialog header { justify-content: space-between }
-#role-dialog label { display: block; margin-top: 18px; font-weight: 600 }
-#role-dialog label small { color: var(--text-faint); font-weight: 400 }
-#role-dialog textarea, #role-dialog input, #role-dialog select { background: var(--surface-soft); margin-top: 7px; font-weight: 400 }
-#role-close { width: 32px; height: 32px; font-size: 22px }
-#role-use-current { margin: 8px 0; min-height: 30px; font-size: 13px; color: var(--primary) }
-#role-feedback { font-size: 13px; line-height: 1.7; color: var(--text-soft); margin-bottom: 18px }
-#role-dialog footer { justify-content: end; gap: 10px }
-#role-dialog .primary-button { width: 114px; min-height: 41px; font-size: 14px }
 .editing-role .generation-readiness { overflow-wrap: anywhere }
 @media (max-width: 1100px), (max-height: 800px) {
   .scene-mode-switch small { display: none }
@@ -31,7 +20,6 @@
   .scene-mode-panel { margin: 12px }
   .scene-mode-panel .scene-mode-switch button { font-size: 12px; min-height: 42px }
   #role-tabs { flex-basis: 100% }
-  #role-dialog { padding: 16px }
 }
 
 #studio-status { white-space: pre-line }
@@ -40,3 +28,6 @@ form:not(.editing-role) #generate-all { display: none }
   margin-top: 6px; min-height: 36px; font-size: 14px; color: var(--text-soft); background: var(--surface-soft);
 }
 .editing-role #submit-button kbd { border-color: var(--border) }
+
+
+#role-tabs { min-width: 110px }

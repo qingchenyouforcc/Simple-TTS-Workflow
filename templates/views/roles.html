@@ -1,0 +1,59 @@
+{% from "studio/mode-options.html" import mode_options %}
+<section id="roles-view" data-view-panel="roles" aria-label="角色" hidden>
+  <header class="cast-heading">
+    <h1>角色</h1>
+    <button id="role-back" class="secondary-button">← 返回工作台</button>
+  </header>
+  <div class="cast-grid">
+    <aside class="cast-rail">
+      <div class="cast-add">
+        <button type="button" id="role-new">＋ 新建角色</button>
+        <button type="button" id="voice-new">＋ 音色预设</button>
+      </div>
+      <input id="role-search" type="search" placeholder="搜索角色或音色预设" aria-label="搜索角色或音色预设">
+      <div id="role-list"></div>
+    </aside>
+    <form id="role-form">
+      <header class="cast-toolbar">
+        <div class="cast-avatar" id="role-avatar" aria-hidden="true"></div>
+        <label>角色名<input type="text" id="role-name" maxlength="48" placeholder="输入角色名" required></label>
+        <button id="profile-delete" type="button" hidden>删除角色</button>
+        <button id="profile-save" type="submit" class="secondary-button">保存角色</button>
+        <button id="role-apply" type="submit" class="primary-button">加入工作台 →</button>
+      </header>
+      <p id="role-feedback" role="status" hidden></p>
+      <fieldset class="engine-picker">
+        <legend>默认配音模式</legend>
+        <div id="role-engine">{{ mode_options(true) }}</div>
+        <p id="engine-help"></p>
+      </fieldset>
+      <div class="cast-fields">
+        <label id="role-analysis">情绪分析方式<select id="role-delivery">
+          <option value="assisted">提示词辅助 · 三行一组</option>
+          <option value="auto">自识别 · 每行一句</option>
+        </select></label>
+        <label id="role-preset-field">音色预设<select id="role-preset"><option value="">使用参考音频</option></select></label>
+        <label id="role-v2-field" hidden>跨语言克隆预设<select id="role-v2">
+          <option value="">手动设置</option>
+          {% for preset in sovits_presets %}<option value="{{ preset.name }}" data-config="{{ preset|tojson|forceescape }}">{{ preset.name }}</option>{% endfor %}
+        </select></label>
+        <div id="profile-reference">
+          <input id="profile-file" type="file" accept=".wav,.mp3,.flac,.m4a,.ogg,.aac" hidden>
+          <button type="button" class="secondary-button" id="profile-upload">选择参考音频</button>
+          <span id="role-file-note"></span><audio controls id="role-preview" hidden></audio>
+        </div>
+        <div id="voice-sample" hidden>
+          <audio id="preset-audio" controls preload="none"></audio><p id="preset-transcript"></p>
+        </div>
+        <label hidden>参考音频逐字稿<textarea id="profile-transcript" rows="2"></textarea></label>
+        <label hidden>声音与语气描述<textarea id="profile-style" rows="2" placeholder="例如温暖自然，轻声讲述"></textarea></label>
+        <label hidden>设计参考文本<textarea id="profile-design" rows="2"></textarea></label>
+      </div>
+      <div id="role-source-field">
+        <div><label for="role-source">角色台词</label><button type="button" id="role-use-current">带入当前台词</button></div>
+        <textarea id="role-source" rows="4"></textarea>
+        <small>角色设置保存在本机，台词仅随工作台草稿保存。</small>
+      </div>
+    </form>
+  </div>
+</section>

@@ -120,3 +120,8 @@ kbd { position: absolute; right: 14px; padding: 2px 6px; border: 1px solid #192c
 .nav-item { justify-content: flex-start; gap: 14px; padding: 12px; border: 1px solid var(--border); text-align: left }
 .nav-item.is-active { border-color: var(--primary); color: var(--primary); background: var(--primary-soft) }
 .nav-item small { margin-top: 3px }
+
+#save-workspace { font-size: 12px; color: var(--text-soft); padding: 5px 7px; white-space: nowrap }
+#save-workspace .icon { width: 15px; height: 15px }
+#save-workspace[data-state=saved] .icon { color: var(--primary) }
+#save-workspace[data-state=error] { color: var(--danger) }

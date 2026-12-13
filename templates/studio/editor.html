@@ -41,6 +41,7 @@
     <div id="role-bar" hidden>
       <div id="role-tabs" role="group" aria-label="切换角色"></div>
       <button type="button" id="role-add">＋ 角色</button>
+      <button type="button" id="role-settings">角色设置</button>
       <button type="button" id="role-export" title="将全部角色的台词另存为 TXT">导出</button>
       <button type="button" id="role-remove" title="移除当前角色">移除</button>
     </div>
@@ -69,6 +70,10 @@
       <span aria-hidden="true">≋</span>
       <p id="batch-tip-text"><strong>批量生成</strong>每个非空行会输出一个 WAV 文件。</p>
     </div>
+    <button id="save-workspace" type="button" title="保存工作区到当前浏览器（Ctrl / ⌘ + S）" disabled>
+      <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8"/></svg>
+      <span aria-live="polite">正在恢复…</span>
+    </button>
     <span class="text-stats">
       <span id="line-count">0 行</span>
       <span id="char-count">0 字</span>

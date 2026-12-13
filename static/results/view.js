@@ -1,203 +1,152 @@
-export function createResults({ select, regenerateOne, regenerate, clear, retain, showToast }) {
-  const resultsCount = document.querySelector("#results-count");
-  const message = document.querySelector("#message");
-  const emptyResults = document.querySelector("#empty-results");
-  const resultList = document.querySelector("#result-list");
-  const resultStatus = document.querySelector("#result-status");
-  const clearResults = document.querySelector("#clear-results");
-  const regenerateButton = document.querySelector("#regenerate-button");
-  const regenerateLabel = regenerateButton.querySelector(".regenerate-label");
-  const retainCandidates = document.querySelector("#retain-candidates");
-  const candidateHelp = document.querySelector("#candidate-help");
-  function renderResultGroups(resultGroups, changedGroup) {
-    clearResults.hidden = regenerateButton.hidden = !resultGroups.length;
-    emptyResults.hidden = !!resultGroups.length;
-    if (changedGroup) {
-      const card = resultList.children[resultGroups.indexOf(changedGroup)];
-      card.querySelector("audio")?.pause();
-      card.replaceWith(renderGroup(changedGroup));
-    } else {
-      for (const audio of resultList.querySelectorAll("audio")) audio.pause();
-      resultList.replaceChildren(...resultGroups.map(renderGroup));
-    }
-    updateResultsCount(resultGroups.length);
-    candidateHelp.hidden = retainCandidates.hidden = !resultGroups.some(group => group.versions.length > 1);
-    if (resultGroups.length) renderCandidateSummary(resultGroups);
-    else {
-      message.className = "message";
-      message.textContent = "完成设置并开始生成，你的音频会出现在这里。";
-    }
-  }
+import { showView } from "../shared/navigation.js";
+import { batchId, focusTrack, matches, node, replaceTracks, roleKey, roleTabs, track } from "../recordings/controls.js";
 
-  function renderGroup(group) {
-    const version = group.versions[group.selected];
-    const card = renderResult({ ...version.item, index: group.index }, version.analysis);
-    const controls = document.createElement("div");
-    controls.className = "candidate-controls";
-    const choices = document.createElement("fieldset");
-    choices.className = "candidate-choices";
-    const legend = document.createElement("legend");
-    legend.textContent = "第 " + group.index + " 条 · 选择保留的版本（切换后试听）";
-    choices.append(legend);
-    group.versions.forEach((candidate, index) => {
-      const label = document.createElement("label");
-      label.className = "candidate-choice";
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.name = "candidate-" + group.index;
-      radio.value = String(index);
-      radio.checked = group.selected === index;
-      radio.disabled = generationInProgress;
-      radio.addEventListener("change", () => {
-        select(group, index);
-        resultList.querySelector(`input[name="candidate-${group.index}"]:checked`)?.focus();
-      });
-      label.append(radio, document.createTextNode("版本 " + candidate.number));
-      choices.append(label);
-    });
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "secondary-button regenerate-one";
-    retry.textContent = "↻ 重新生成 " + regenerationCount + " 次";
-    retry.setAttribute("aria-label", "重新生成第 " + group.index + " 条音频");
-    retry.disabled = generationInProgress;
-    retry.addEventListener("click", () => regenerateOne(group));
-    controls.append(choices, retry);
-    card.append(controls);
+const get = id => document.getElementById(id);
+const selected = group => group.versions[group.selected];
+
+export function createResults({ select, regenerateOne, regenerate, clear, retain, showToast, openLibrary }) {
+  const list = get("result-list");
+  const search = get("result-search");
+  const multiple = get("result-multiple");
+  const tabs = roleTabs(get("result-roles"), draw);
+  const empty = get("empty-results");
+  const locate = get("locate-output");
+  const actions = [get("regenerate-button"), get("retain-candidates"), get("clear-results")];
+  let batches = [];
+  let busy = false;
+  let count = 3;
+
+  function row(group) {
+    const { item, analysis } = selected(group);
+    const card = track(item, group.index, showToast);
+    const copy = card.querySelector(".recording-copy");
+    if (analysis) {
+      const details = node("details");
+      details.append(node("summary", "配音指令"));
+      for (const text of [analysis.description, analysis.keywords?.join("、"), analysis.instruction]) {
+        if (text) details.append(node("p", text));
+      }
+      copy.append(details);
+    }
+    if (group.versions.length > 1) {
+      const choices = node("div", "", "take-choices");
+      for (const [index, version] of group.versions.entries()) {
+        const button = node("button", "版本 " + version.number);
+        button.setAttribute("aria-pressed", String(index === group.selected));
+        button.disabled = busy;
+        button.onclick = () => {
+          if (index !== group.selected) select(group, index);
+          const current = list.children[visible.indexOf(group)];
+          current?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+          current?.querySelector(".track-play").click();
+        };
+        choices.append(button);
+      }
+      copy.append(choices);
+    }
+    const tools = node("div", "", "track-actions");
+    const retry = node("button", "↻ 重生成 ×" + count, "regenerate-one");
+    retry.disabled = busy;
+    retry.title = "沿用这句的音色与参数，新增 " + count + " 个版本";
+    retry.onclick = () => regenerateOne(group);
+    const jump = node("button", "↗");
+    jump.title = "在输出库定位这组音频";
+    jump.setAttribute("aria-label", jump.title);
+    jump.onclick = () => openLibrary(batchId(item), roleKey(item.role), item.url);
+    tools.append(retry, jump);
+    card.append(tools);
     return card;
   }
 
-  function renderCandidateSummary(resultGroups) {
-    const total = resultGroups.reduce((count, group) => count + group.versions.length, 0);
-    message.className = "message";
-    message.textContent = resultGroups.length + " 条音频 · " + total + " 个候选版本 · 每条保留一个选中版本";
-    const directories = [...new Set(resultGroups.map((group) => group.versions[group.selected].outputDir))];
-    for (const directory of directories) {
-      const row = document.createElement("div");
-      row.className = "candidate-directory";
-      const path = document.createElement("span");
-      path.textContent = directory;
-      const copy = document.createElement("button");
-      copy.type = "button";
-      copy.className = "inline-copy";
-      copy.textContent = "复制目录";
-      copy.addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(directory); showToast("输出目录已复制"); }
-        catch { showToast("无法访问剪贴板，请手动复制目录"); }
-      });
-      row.append(path, copy);
-      message.append(row);
-    }
+  let visible = [];
+  function draw(changedGroup) {
+    const groups = batches.flatMap(batch => batch.resultGroups);
+    tabs.render(groups);
+    const query = search.value.trim().toLowerCase();
+    const scoped = groups.filter(group => tabs.includes(group));
+    const versions = scoped.filter(group => group.versions.length > 1);
+    multiple.hidden = !versions.length;
+    if (!versions.length) multiple.ariaPressed = "false";
+    const filtered = query || multiple.ariaPressed === "true";
+    const next = scoped.filter(group => (multiple.ariaPressed !== "true" || group.versions.length > 1)
+      && (!query || group.versions.some(version => matches(version.item, query))));
+    const index = next.indexOf(changedGroup);
+    if (index >= 0 && next.length === visible.length && next.every((group, i) => visible[i] === group)) {
+      const old = list.children[index];
+      old.querySelector("audio").pause();
+      old.replaceWith(row(changedGroup));
+    } else replaceTracks(list, next.map(row));
+    visible = next;
+    get("results-count").textContent = groups.length;
+    get("results-count").hidden = !groups.length;
+    const total = groups.reduce((sum, group) => sum + group.versions.length, 0);
+    get("result-summary").textContent = groups.length
+      ? "当前工作区 · " + batches.length + " 组 · " + groups.length + " 句台词 · " + total + " 个音频版本"
+      : "工作台生成的音频会显示在这里。";
+    get("result-count").textContent = groups.length ? "显示 " + visible.length + " / " + groups.length + " 句" : "";
+    empty.hidden = busy || Boolean(next.length);
+    empty.textContent = groups.length ? "没有匹配的台词，请调整筛选条件。" : "还没有生成内容，请先在工作台生成音频。";
+    const ids = new Set(next.map(group => batchId(selected(group).item)));
+    locate.textContent = ids.size === 1 ? "在输出库查看 ↗" : "打开输出库 ↗";
+    locate.onclick = () => openLibrary(ids.size === 1 ? [...ids][0] : null, tabs.value);
+    const first = scoped[0];
+    const single = first && batches.some(batch =>
+      batch.resultGroups[0] === first && batch.resultGroups.length === scoped.length);
+    for (const action of actions) action.hidden = !single || Boolean(filtered);
+    actions[1].hidden ||= !versions.length;
+    const name = first?.role || "未分角色";
+    const directory = first && selected(first).outputDir;
+    const copy = get("copy-result-directory");
+    copy.hidden = !single || !directory;
+    copy.title = directory || "";
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(directory); showToast("已复制输出目录"); }
+      catch { showToast("无法复制，请在输出库中查看目录"); }
+    };
+    actions[0].onclick = () => regenerate(first);
+    actions[1].onclick = () => {
+      const discard = versions.reduce((sum, group) => sum + group.versions.length - 1, 0);
+      if (confirm("将永久删除「" + name + "」未选中的 " + discard + " 个音频文件，确认继续？")) retain(first);
+    };
+    actions[2].onclick = () => {
+      if (confirm("清空「" + name + "」的 " + scoped.length + " 句结果？磁盘文件会保留。")) clear(first);
+    };
   }
 
-  function renderResult(item, emotionAnalysis) {
-    const wrapper = document.createElement("article");
-    wrapper.className = "result-item";
-
-    const details = document.createElement("div");
-    details.className = "result-details";
-    const index = document.createElement("span");
-    index.className = "result-index";
-    index.textContent = String(item.index).padStart(2, "0");
-
-    const copy = document.createElement("div");
-    copy.className = "result-copy";
-    const title = document.createElement("strong");
-    title.textContent = item.downloadName || item.filename || "音频 " + item.index;
-    const text = document.createElement("p");
-    text.textContent = item.text;
-    copy.append(title, text);
-    if (emotionAnalysis) {
-      if (emotionAnalysis.description || (emotionAnalysis.keywords || []).length > 0) {
-        const guidance = document.createElement("p");
-        guidance.className = "result-emotion result-guidance";
-        const guidanceLabel = document.createElement("strong");
-        guidanceLabel.textContent = "辅助提示";
-        const guidanceText = document.createElement("span");
-        const guidanceParts = [];
-        if (emotionAnalysis.description) {
-          guidanceParts.push(emotionAnalysis.description);
-        }
-        if ((emotionAnalysis.keywords || []).length > 0) {
-          guidanceParts.push("关键词：" + emotionAnalysis.keywords.join("、"));
-        }
-        guidanceText.textContent = guidanceParts.join(" · ");
-        guidance.append(guidanceLabel, guidanceText);
-        copy.append(guidance);
-      }
-      const emotion = document.createElement("p");
-      emotion.className = "result-emotion";
-      const label = document.createElement("strong");
-      label.textContent = emotionAnalysis.description ? "生成指令" : "情绪分析";
-      const instruction = document.createElement("span");
-      instruction.textContent = emotionAnalysis.instruction;
-      emotion.append(label, instruction);
-      copy.append(emotion);
-    }
-    details.append(index, copy);
-
-    const player = document.createElement("div");
-    player.className = "result-player";
-    const audio = document.createElement("audio");
-    audio.controls = true;
-    audio.preload = "none";
-    audio.src = item.url;
-    audio.setAttribute("aria-label", "试听 " + title.textContent);
-
-    const download = document.createElement("a");
-    download.className = "download-link";
-    download.href = item.url;
-    download.download = item.downloadName || item.filename || "";
-    download.title = "下载 " + title.textContent;
-    download.setAttribute("aria-label", download.title);
-    download.textContent = "↓";
-    player.append(audio, download);
-
-    wrapper.append(details, player);
-    return wrapper;
-  }
-
-  function setLoading(isLoading) {
-
-    generationInProgress = isLoading;
-    clearResults.disabled = isLoading;
-    retainCandidates.disabled = isLoading;
-    for (const control of resultList.querySelectorAll("button, input")) control.disabled = isLoading;
-    regenerateButton.disabled = isLoading;
-    regenerateButton.setAttribute("aria-busy", String(isLoading));
-    regenerateLabel.textContent = isLoading ? "正在生成…" : "重新生成";
-  }
-
-  function setResultState(state, label, detail) {
-    if (detail) {
-      message.className = state === "error" ? "message is-error" : "message";
-      message.textContent = detail;
-      if (state === "loading") emptyResults.hidden = true;
-      else emptyResults.hidden = !resultList.childElementCount;
-    }
-    resultStatus.className = "result-status is-" + state;
-    resultStatus.replaceChildren(document.createElement("i"), label);
-  }
-
-  function updateResultsCount(count) {
-    resultsCount.textContent = String(count);
-    resultsCount.hidden = count === 0;
-  }
-
-  let regenerationCount = 3;
-  let generationInProgress = false;
-  regenerateButton.onclick = regenerate;
-  clearResults.onclick = clear;
-  retainCandidates.onclick = () => {
-    if (confirm("将从磁盘删除所有未选中的版本，此操作无法撤销。确定继续吗？")) retain();
-  };
+  multiple.onclick = () => { multiple.ariaPressed = String(multiple.ariaPressed !== "true"); draw(); };
+  search.oninput = () => draw();
   return {
-    render: renderResultGroups, busy: setLoading, status: setResultState,
-    setCount(count) {
-      regenerationCount = count;
-      for (const button of resultList.querySelectorAll(".regenerate-one")) {
-        button.textContent = "↻ 重新生成 " + count + " 次";
-      }
+    locate(group) {
+      search.value = "";
+      multiple.ariaPressed = "false";
+      tabs.select(roleKey(group.role));
+      draw();
+      showView("results");
+      focusTrack(list.children[visible.indexOf(group)]);
+    },
+    render(next, changedGroup) {
+      batches = next;
+      draw(changedGroup);
+    },
+    busy(value) {
+      busy = value;
+      empty.hidden = busy || Boolean(visible.length);
+      for (const control of [...actions, ...list.querySelectorAll(".regenerate-one, .take-choices button")]) control.disabled = busy;
+    },
+    status(state, label, detail) {
+      const status = get("result-status");
+      status.hidden = state === "idle";
+      status.className = "result-status is-" + state;
+      status.textContent = label;
+      const message = get("message");
+      message.hidden = !detail || detail === label;
+      message.textContent = detail || "";
+      message.classList.toggle("is-error", state === "error");
+    },
+    setCount(value) {
+      if (value === count) return;
+      count = value;
+      draw();
     },
   };
 }

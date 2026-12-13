@@ -1,5 +1,6 @@
+import { roleLines } from "../script/roles.js";
 import { bindRoleWorkspace } from "../script/workspace.js";
-import { bindAssetPickers, bindSovitsPresets } from "./assets.js";
+import { applyAssetPath, bindAssetPickers, bindSovitsPresets } from "./assets.js";
 import { bindEditor, bindScriptLayout, previewAudio } from "./editor.js";
 import { modeMeta, modeNotes, visibility, cloneModes } from "./modes.js";
 import { parseAssistedSceneBlocks } from "./scene.js";
@@ -53,11 +54,15 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     refAudioInput.files = transfer.files;
   }
   const roles = bindRoleWorkspace({
-    form, restoreUpload, refresh: updateModeUI, notify: showToast, onRoleChange,
+    form, restoreUpload, reloadPresets: loadVoicePresets, refresh: updateModeUI, notify: showToast, onRoleChange,
   });
   for (const card of modeCards) {
     card.addEventListener("click", () => {
-      if (card.dataset.modeValue !== modeInput.value) roles.leave();
+      if (roles.current) {
+        roles.changeEngine(card.dataset.modeValue);
+        sidebar.close();
+        return;
+      }
       const transcript = form.elements.ref_text;
       if (modeInput.value !== card.dataset.modeValue) {
         if (card.dataset.modeValue === "gpt_sovits_v2") {
@@ -74,6 +79,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
       }
       modeInput.value = card.dataset.modeValue;
       updateModeUI();
+      modeInput.dispatchEvent(new Event("change", { bubbles: true }));
       sidebar.close();
     });
   }
@@ -97,9 +103,10 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
   for (const button of sceneDubbingModeButtons) {
     button.addEventListener("click", () => {
       roles.leave();
+      modeInput.value = "scene_dubbing";
       sceneDubbingModeInput.value = button.dataset.sceneDubbingMode;
-      updateSceneDubbingUI();
-      updateTextStats();
+      sceneDubbingModeInput.dispatchEvent(new Event("change", { bubbles: true }));
+      updateModeUI();
       clearInvalidState(targetTexts);
     });
   }
@@ -132,15 +139,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     uploadField.addEventListener(eventName, () => uploadField.classList.remove("is-dragging"));
   }
 
-  function updateModeUI() {
-    clearAllInvalidStates();
-    const mode = modeInput.value;
-    const meta = modeMeta[mode];
-    const selectedPreset = cloneModes.includes(mode) ? getSelectedVoicePreset() : null;
-    modeNote.textContent = modeNotes[mode];
-    pageTitle.textContent = meta.title;
-    modeCategory.textContent = meta.category;
-
+  function highlightMode(mode) {
     for (const card of modeCards) {
       const isActive = card.dataset.modeValue === mode;
       card.classList.toggle("is-active", isActive);
@@ -150,10 +149,22 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
         card.removeAttribute("aria-current");
       }
     }
+  }
+
+  function updateModeUI() {
+    clearAllInvalidStates();
+    const mode = modeInput.value;
+    const meta = modeMeta[mode];
+    const selectedPreset = cloneModes.includes(mode) ? getSelectedVoicePreset() : null;
+    modeNote.textContent = modeNotes[mode];
+    pageTitle.textContent = meta.title;
+    modeCategory.textContent = meta.category;
+
+    highlightMode(mode);
 
     for (const group of form.querySelectorAll("[data-mode-group]")) {
       const modes = visibility[group.dataset.modeGroup] || group.dataset.modeGroup.split(" ");
-      group.hidden = !modes.includes(mode);
+      group.hidden = !modes.includes(mode) && !(roles.current && group.classList.contains("scene-mode-panel"));
     }
 
     for (const field of form.querySelectorAll("[data-required-when]")) {
@@ -183,9 +194,14 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
   }
 
   function applyPresetSelection() {
-    const selectedPreset = getSelectedVoicePreset();
+    const selectedPreset = cloneModes.includes(modeInput.value) ? getSelectedVoicePreset() : null;
     const refTextField = form.elements.ref_text;
 
+    if (roles.current || form.elements.mode.value === "gpt_sovits_v2") {
+      if (selectedPreset) refTextField.value = selectedPreset.ref_text;
+      updateModeUI();
+      return;
+    }
     if (selectedPreset) {
       if (!activePresetName) {
         manualRefText = refTextField.value;
@@ -203,7 +219,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
   function updatePresetNote(selectedPreset) {
     voicePresetSelect.closest("label").hidden = !voicePresets.length || !cloneModes.includes(modeInput.value);
     if (selectedPreset) {
-      voicePresetNote.textContent = "正在使用预设音频：" + selectedPreset.audio_filename;
+      voicePresetNote.textContent = "正在使用音色预设：" + selectedPreset.audio_filename;
     } else {
       voicePresetNote.textContent = presetError;
     }
@@ -245,6 +261,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     }
 
     if (modeInput.value !== "scene_dubbing") {
+      sceneModeHelp.textContent = roles.current ? modeMeta[modeInput.value].title + " · 每行一句，仅填写要朗读的台词。" : "";
       targetLabelText.textContent = "目标文本";
       targetTexts.placeholder = "在这里输入或粘贴台词…";
       replaceBatchTip("批量生成", "每个非空行会输出一个 WAV 文件。");
@@ -262,7 +279,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
         "多条内容之间请留一个空行。",
       ].join("\n");
       sceneModeHelp.textContent = roles.current
-        ? "可一次生成全部角色。每句三行，组间空一行。草稿仅在本页保留，刷新前请导出。"
+        ? "可一次生成全部角色。每句三行，组间空一行。草稿会自动保存到当前浏览器。"
         : "每条写原句、情感描述、keyword：关键词三行，多条之间空一行。";
       replaceBatchTip("三行一组", "每个有效条目会输出一个 WAV 文件。");
     } else {
@@ -288,6 +305,10 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
         valid: !parsed.error,
         error: parsed.error,
       };
+    }
+    if (roles.current) {
+      const info = roleLines(targetTexts.value, sceneDubbingModeInput.value);
+      return { count: info.blockCount, valid: !info.error, error: info.error };
     }
     const count = targetTexts.value
       .split(String.fromCharCode(10))
@@ -324,7 +345,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     if (isReady) {
       const entries = roles.current ? roles.entries() : [];
       if (entries.length > 1) {
-        const total = entries.reduce((sum, role) => sum + parseAssistedSceneBlocks(role.text).blockCount, 0);
+        const total = entries.reduce((sum, role) => sum + roleLines(role.text, role.engine && role.engine !== "scene_dubbing" ? "auto" : role.mode).blockCount, 0);
         readinessText.textContent = "全部 " + total + " 句 · 当前 " + roles.current + " " + entryState.count + " 句";
       } else {
         readinessText.textContent = (roles.current || "设置完成") + " · 将生成 " + entryState.count + " 个音频";
@@ -358,8 +379,8 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
         return false;
       }
     }
-    if (isAssistedSceneMode()) {
-      const parsed = parseAssistedSceneBlocks(targetTexts.value);
+    if (roles.current || isAssistedSceneMode()) {
+      const parsed = roleLines(targetTexts.value, sceneDubbingModeInput.value);
       if (parsed.error) {
         markInvalid(targetTexts);
         showToast(parsed.error);
@@ -394,17 +415,18 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
 
   async function loadVoicePresets() {
     try {
-      const response = await fetch("/api/voice-presets");
+      const response = await fetch("/api/voice-presets", { signal: AbortSignal.timeout(8000) });
       const payload = await parseResponse(response);
       if (!response.ok) {
-        throw new Error(payload.detail || "无法加载语音预设");
+        throw new Error(payload.detail || "无法加载音色预设");
       }
+      presetError = "";
       voicePresets = payload.presets || [];
       renderVoicePresetOptions();
       roles.setPresets(voicePresets);
     } catch (error) {
       voicePresets = [];
-      presetError = error instanceof Error ? error.message : "无法加载语音预设";
+      presetError = error instanceof Error ? error.message : "无法加载音色预设";
     } finally {
       updateModeUI();
     }
@@ -412,7 +434,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
 
   function renderVoicePresetOptions() {
     const currentValue = voicePresetSelect.value;
-    voicePresetSelect.replaceChildren(new Option("不使用预设", ""));
+    voicePresetSelect.replaceChildren(new Option("不使用音色预设", ""));
     for (const preset of voicePresets) {
       voicePresetSelect.appendChild(new Option(preset.name, preset.name));
     }
@@ -433,16 +455,57 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     return (size / (1024 * 1024)).toFixed(1) + " MB";
   }
 
+  // Capture disabled fields too, so changing engines doesn't discard their settings.
+  function captureDraft() {
+    const fields = {};
+    for (const field of form.elements) {
+      if (!field.name || ["texts", "voice_preset", "ref_audio", "scene_dubbing_mode"].includes(field.name)) continue;
+      fields[field.name] = field.type === "checkbox" ? field.checked : field.value;
+    }
+    return {
+      ...roles.captureDraft(), fields, manualRefText, activePresetName,
+      sovitsTranscript, otherTranscript, sovitsAudio, otherAudio,
+      v2Preset: document.querySelector("#v2-preset").value,
+    };
+  }
+
+  function restoreDraft(draft) {
+    if (!Object.hasOwn(modeMeta, draft.fields.mode)) throw new Error("未知配音模式");
+    for (const [key, value] of Object.entries(draft.fields)) {
+      const field = form.elements.namedItem(key);
+      if (!field || field.type === "file") continue;
+      if (field.closest("[data-asset]")) applyAssetPath(field, value);
+      else if (field.type === "checkbox") field.checked = value;
+      else field.value = value;
+    }
+    sovitsAudio = draft.sovitsAudio;
+    otherAudio = draft.otherAudio;
+    sovitsTranscript = draft.sovitsTranscript;
+    otherTranscript = draft.otherTranscript;
+    manualRefText = draft.manualRefText;
+    activePresetName = draft.activePresetName;
+    const picker = document.querySelector("#v2-preset");
+    picker.value = draft.v2Preset;
+    if (picker.selectedIndex < 0) picker.value = "";
+    const missing = [draft.ordinary, ...draft.roles].filter(entry =>
+      entry.preset && !voicePresets.some(preset => preset.name === entry.preset));
+    roles.restoreDraft(draft);
+    form.elements.emotion_instruction.dispatchEvent(new Event("input"));
+    if (missing.length) showToast("部分音色预设不可用，请检查音色后再生成");
+  }
+
   updateModeUI();
-  loadVoicePresets();
+  const ready = loadVoicePresets();
   const submit = form.querySelector("#submit-button");
   const status = form.querySelector("#studio-status");
   form.addEventListener("input", () => {
     if (!submit.disabled) status.hidden = true;
   });
   return {
+    ready, captureDraft, restoreDraft,
     validate: validateForm,
     roleEntries: roles.entries,
+    roles: roles.roles,
     get role() { return roles.current; },
     setFontSize,
     busy(value) {

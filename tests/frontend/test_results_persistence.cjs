@@ -42,3 +42,29 @@ test('cleared results stay empty and storage failures release controls', async (
   c.clear();
   assert.equal(c.saved.groups.length, 0);
 });
+
+
+test("restoring a workspace keeps plain and role batches separate after clearing one role", async () => {
+  const session = setup();
+  const roles = [{name:"Vedal"}, {name:"Neuro"}];
+  for (const role of [null, ...roles]) {
+    session.switchWorkspace(role);
+    const data = new FormData();
+    data.set("texts", role?.name || "ordinary");
+    session.state.resultGroups = [{index:1, selected:0, versions:[{number:1, item:{}}]}];
+    session.state.lastGenerationData = data;
+  }
+  const snapshot = structuredClone({roles, batches:session.captureBatches(roles)});
+  const restored = setup();
+  await restored.restoreBatches(snapshot.roles, snapshot.batches);
+  assert.equal(restored.state.lastGenerationData.get("texts"), "ordinary");
+  restored.switchWorkspace(snapshot.roles[0]);
+  assert.equal(restored.state.lastGenerationData.get("texts"), "Vedal");
+  restored.clear();
+  restored.switchWorkspace(snapshot.roles[1]);
+  assert.equal(restored.state.lastGenerationData.get("texts"), "Neuro");
+  const [plain, first, second] = restored.captureBatches(snapshot.roles);
+  assert.equal(plain.groups.length, 1);
+  assert.equal(first, null);
+  assert.equal(second.groups.length, 1);
+});

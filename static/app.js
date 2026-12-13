@@ -1,3 +1,5 @@
+import { bindWorkspace } from "./workspace/persistence.js";
+import { updateProgress, requestWithProgress } from "./generation/progress.js";
 import { bindLibrary } from "./library/view.js";
 import { prepareRoles } from "./script/batch.js";
 import { createStudioForm } from "./studio/form.js";
@@ -10,17 +12,23 @@ import { bindNavigation, showToast } from "./shared/navigation.js";
 const form = document.querySelector("#tts-form");
 const preferences = loadPreferences();
 const generation = createGeneration({
+  getRoles: () => studio.roles,
+  request: requestWithProgress,
   notify: showToast,
+  onDirty: () => scheduleSave(),
   onChange(groups, changedGroup) {
     monitor.sync(groups, changedGroup);
-    results.render(groups, changedGroup);
+    const batches = generation.availableBatches();
+    results.render(batches, changedGroup);
+    library.sync(batches);
   },
   onBusy(busy) {
     studio.busy(busy);
     monitor.busy(busy);
     results.busy(busy);
   },
-  onStatus(state, label, detail) {
+  onStatus(state, label, detail, progress) {
+    updateProgress(state, label, progress);
     studio.status(state, label, detail);
     results.status(state, label, detail);
     if (state === "success" && !generation.state.restoringResults && !document.querySelector("#studio-view").hidden) {
@@ -34,7 +42,9 @@ const monitor = createMonitor({
   retry: generation.regenerateOne,
   notify: showToast,
 });
+const library = bindLibrary(showToast, group => results.locate(group));
 const results = createResults({
+  openLibrary: library.open,
   select: generation.select,
   regenerateOne: generation.regenerateOne,
   regenerate: generation.retryBatch,
@@ -51,7 +61,6 @@ function configure(next, previous = {}) {
 }
 
 configure(preferences);
-bindLibrary(showToast);
 bindNavigation(bindPreferences(preferences, configure, showToast));
 form.addEventListener("submit", event => {
   event.preventDefault();
@@ -62,11 +71,17 @@ form.addEventListener("submit", event => {
 
 form.querySelector("#generate-all").onclick = () => {
   if (generation.busy || !studio.role) return;
-  const { jobs, errors } = prepareRoles(studio.roleEntries(), new FormData(form));
+  const shared = new FormData();
+  for (const field of form.querySelectorAll('[data-mode-group="vox_params"] input')) {
+    if (field.type !== "checkbox" || field.checked) shared.set(field.name, field.value);
+  }
+  const { jobs, errors } = prepareRoles(studio.roleEntries(), shared);
   if (errors.length) {
     studio.status("error", "请检查角色", errors.join("\n"));
     return;
   }
   if (studio.validate()) generation.generateAll(jobs);
 };
-generation.restore();
+const scheduleSave = bindWorkspace(form, studio, generation, showToast);
+results.render(generation.availableBatches());
+document.documentElement.dataset.studioReady = "true";

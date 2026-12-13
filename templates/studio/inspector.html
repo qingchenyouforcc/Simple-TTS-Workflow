@@ -4,7 +4,7 @@
     <div class="section-heading"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4v4m7 2v4M8 16v4"/></svg><h2 id="settings-heading">声音设置</h2></div>
     <button id="sidebar-open" type="button" aria-haspopup="dialog" aria-controls="app-sidebar">
       <span class="mode-icon"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg></span>
-      <span><strong id="page-title"></strong><small id="mode-category"></small></span>
+      <span><strong id="page-title">可控克隆</strong><small id="mode-category">VoxCPM2</small></span>
       <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>
     </button>
     <p id="mode-note"></p>
@@ -35,10 +35,10 @@
       </div>
 
       <label class="field" data-mode-group="voice_preset">
-        <span class="field-label">语音预设 <small>可选</small></span>
+        <span class="field-label">音色预设 <small>可选</small></span>
         <span class="select-wrap">
           <select id="voice-preset-select" name="voice_preset">
-            <option value="">不使用预设</option>
+            <option value="">不使用音色预设</option>
           </select>
         </span>
       </label>
@@ -65,7 +65,7 @@
       </div>
     </div>
 
-    <div class="field-section" data-mode-group="reference_text">
+    <div class="field-section" data-mode-group="reference_text" hidden>
       <div class="subheading">
         <h3>参考文本</h3>
         <span>请与音频内容逐字对应</span>
@@ -95,7 +95,7 @@
       <label class="field">
         <span class="field-label">
           情绪与语气 <small id="optional-style">可选</small>
-          <b data-required-label="voice_design voice_design_then_clone">必填</b>
+          <b hidden data-required-label="voice_design voice_design_then_clone">必填</b>
         </span>
         <textarea
           name="emotion_instruction"
@@ -110,7 +110,7 @@
         <button type="button" data-style-prompt="沉稳克制，语气坚定，节奏从容">沉稳专业</button>
       </div>
 
-      <label class="field" data-mode-group="voice_design_then_clone">
+      <label class="field" data-mode-group="voice_design_then_clone" hidden>
         <span class="field-label">设计参考文本 <b>必填</b></span>
         <textarea
           name="design_ref_text"
@@ -162,7 +162,7 @@
           </select>
         </span>
       </label>
-      <label class="field language-field" data-mode-group="general_language">
+      <label class="field language-field" data-mode-group="general_language" hidden>
         <span class="field-label">语言</span>
         <span class="select-wrap">
           <select name="language">
@@ -188,6 +188,7 @@
       <span class="readiness-dot"></span>
       <span id="readiness-text">填写文本后即可生成</span>
     </div>
+    <div class="generation-progress" role="progressbar" hidden></div>
     <button id="generate-all" class="primary-button" type="button" hidden></button>
     <button id="submit-button" class="primary-button" title="Ctrl / ⌘ + Enter" type="submit">
       <span class="button-label">开始生成</span><kbd>Ctrl ↵</kbd>

@@ -1,6 +1,6 @@
 import { parseResponse } from "../shared/api.js";
 
-function applyAssetPath(select, path) {
+export function applyAssetPath(select, path) {
   select.querySelector("[data-pending]")?.remove();
   if (!Array.from(select.options).some(option => option.value === path)) {
     select.add(new Option(path.split(/[\\/]/).pop(), path));

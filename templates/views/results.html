@@ -1,39 +1,30 @@
-<section id="results" class="app-view results-view" data-view-panel="results" aria-labelledby="results-heading" aria-live="polite" hidden>
-  <header class="workspace-header results-page-header">
-    <div>
-
-      <h1 id="results-heading">生成结果</h1>
-      <p class="workspace-description">试听本次生成的音频，或将 WAV 文件保存到需要的位置。</p>
+<section id="results" class="app-view recordings-view" data-view-panel="results" aria-labelledby="results-heading" hidden>
+  <header class="workspace-header">
+    <div><h1 id="results-heading">生成结果</h1><p id="result-summary" class="workspace-description"></p></div>
+    <div class="track-actions">
+      <button id="back-to-studio" class="secondary-button">← 继续创作</button>
+      <button id="locate-output" class="track-primary">在输出库查看 ↗</button>
     </div>
-    <button id="back-to-studio" class="secondary-button" type="button"><span aria-hidden="true">←</span> 继续创作</button>
   </header>
-
   <div class="panel results-panel">
-  <div class="results-header">
-    <div class="section-heading compact">
-      <div class="step-number result-step">✓</div>
-      <div>
-
-        <h2>本次输出</h2>
+    <div class="track-tools">
+      <div id="result-roles" class="role-tabs" role="group" aria-label="按角色筛选"></div>
+      <input type="search" id="result-search" class="track-search" placeholder="搜索台词、角色或文件名" aria-label="搜索生成结果" />
+    </div>
+    <div class="track-tools result-tools">
+      <span id="result-status" class="result-status" role="status"></span>
+      <span id="result-count" role="status"></span>
+      <div class="track-actions">
+        <button id="result-multiple" aria-pressed="false" hidden>仅多版本</button>
+        <button id="copy-result-directory" hidden>复制目录</button>
+        <button id="regenerate-button" hidden>↻ 整组重生成</button>
+        <button id="retain-candidates" hidden>只保留选中版本</button>
+        <button id="clear-results" hidden>清空本组</button>
       </div>
     </div>
-    <div class="result-actions">
-      <span id="result-status" class="result-status is-idle"><i></i>等待生成</span>
-      <button id="regenerate-button" class="secondary-button regenerate-button" type="button" title="使用本次提交的文本、音色和参数重新生成全部音频" hidden><span aria-hidden="true">↻</span><span class="regenerate-label">重新生成</span></button>
-      <button id="retain-candidates" class="secondary-button" type="button" hidden>只保留选中版本</button>
-      <button id="clear-results" class="text-button" type="button" hidden>清空结果</button>
-    </div>
-  </div>
-
-  <div id="message" class="message">完成设置并开始生成，你的音频会出现在这里。</div>
-  <p id="candidate-help" class="candidate-help" hidden>切换版本后可试听、下载；选好后点击“只保留选中版本”，将删除本次结果中未选中的候选音频文件。重新生成不会删除已有版本。</p>
-  <div id="empty-results" class="empty-results">
-    <div class="empty-visual" aria-hidden="true">
-      <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-    </div>
-    <strong>还没有生成内容</strong>
-    <p>在配音工作台输入台词，生成后即可试听和下载。</p>
-  </div>
-  <div id="result-list" class="result-list"></div>
+    <div class="generation-progress" role="progressbar" hidden></div>
+    <div id="message" hidden></div>
+    <div id="empty-results" class="track-empty" hidden></div>
+    <div id="result-list"></div>
   </div>
 </section>
