@@ -23,39 +23,3 @@ export async function referenceFile(entry) {
   const blob = await response.blob();
   return new File([blob], entry.filename, {type:blob.type});
 }
-
-export function bindVoiceEditor(onSaved) {
-  const dialog = document.querySelector("#voice-dialog");
-  const form = dialog.querySelector("form");
-  const input = form.elements.audio;
-  const preview = form.querySelector("audio");
-  const error = form.querySelector("[role=alert]");
-  let url;
-  document.querySelector("#voice-new").onclick = () => dialog.showModal();
-  form.querySelector("[type=button]").onclick = () => dialog.close();
-  input.onchange = () => {
-    if (url) URL.revokeObjectURL(url);
-    preview.hidden = !input.files.length;
-    if (input.files.length) preview.src = url = URL.createObjectURL(input.files[0]);
-  };
-  dialog.onclose = () => {
-    preview.pause();
-    form.reset();
-    input.onchange();
-    error.textContent = "";
-  };
-  dialog.oncancel = event => { if (form.inert) event.preventDefault(); };
-  form.onsubmit = async event => {
-    event.preventDefault();
-    form.inert = true;
-    try {
-      const voice = await localRequest("voice-presets", {method:"POST",body:new FormData(form)});
-      dialog.close();
-      await onSaved(voice);
-    } catch (exc) {
-      error.textContent = exc.message;
-    } finally {
-      form.inert = false;
-    }
-  };
-}

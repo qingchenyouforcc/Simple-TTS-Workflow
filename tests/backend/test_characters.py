@@ -45,3 +45,28 @@ def test_character_reference_and_validation(tmp_path):
     config["engine"] = "unknown"
     assert client.post("/api/characters", data={"config": json.dumps(config)}).status_code == 400
     assert client.get("/api/characters/unknown/audio").status_code == 404
+
+
+def test_update_voice_keeps_character_links_and_other_audio_references(tmp_path):
+    folder = tmp_path / "role" / "shared"
+    folder.mkdir(parents=True)
+    for name in ("A", "B"):
+        config = {"name": name, "reference": "old.wav", "reference_text": "old", "extra": 17}
+        (folder / f"{name}.json").write_text(json.dumps(config))
+    (folder / "old.wav").write_bytes(b"old")
+    api = local_client(tmp_path)
+    role = {"name": "Alice", "engine": "scene_dubbing", "preset": "A"}
+    assert api.post("/api/characters", data={"config": json.dumps(role)}).is_success
+    url = "/api/voice-presets"
+    data = {"name": "A", "ref_text": "new transcript"}
+    assert api.put(url, data=data).json()["audio_filename"] == "old.wav"
+    assert api.put(url, data=data, files={"audio": ("bad.txt", b"bad")}).status_code == 400
+    assert api.put(url, data={**data, "name": "missing"}).status_code == 404
+    assert api.put(url, data=data, files={"audio": ("new.wav", b"new")}).is_success
+    reopened = local_client(tmp_path)
+    assert reopened.get("/api/characters").json()[0]["preset"] == "A"
+    assert reopened.get(url + "/audio", params={"name": "A"}).content == b"new"
+    assert reopened.get(url + "/audio", params={"name": "B"}).content == b"old"
+    saved = json.loads((folder / "A.json").read_text())
+    assert saved["reference_text"] == "new transcript"
+    assert saved["extra"] == 17

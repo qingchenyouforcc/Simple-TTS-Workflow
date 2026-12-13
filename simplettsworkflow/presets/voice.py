@@ -16,6 +16,7 @@ class VoicePreset:
     name: str
     audio_path: Path
     ref_text: str
+    config_path: Path
 
     @property
     def audio_filename(self) -> str:
@@ -87,4 +88,4 @@ def parse_voice_preset(config_path: Path, role_dir: Path) -> VoicePreset | None:
         logger.warning("Skipping voice preset with missing audio: name=%s audio=%s", name, audio_path)
         return None
 
-    return VoicePreset(name=name, audio_path=audio_path, ref_text=ref_text)
+    return VoicePreset(name=name, audio_path=audio_path, ref_text=ref_text, config_path=config_path)

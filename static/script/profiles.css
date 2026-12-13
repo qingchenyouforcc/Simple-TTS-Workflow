@@ -97,3 +97,13 @@
 #role-list button:focus-visible { outline-offset: -3px }
 #role-form .cast-toolbar { position: sticky; top: 0; background: var(--surface); z-index: 1; padding-top: 10px; margin-top: -10px }
 @media(max-width: 800px) { #role-form .cast-toolbar { position: static } }
+
+#studio-voice, #profile-voice-save, #profile-voice-edit {
+  font-size: 13px; padding: 6px 10px; color: var(--primary); background: var(--primary-soft);
+}
+#voice-form footer { flex-wrap: wrap; gap: 8px }
+#voice-form input[readonly] { color: var(--text-faint); background: var(--surface-soft) }
+#voice-form p { overflow-wrap: anywhere }
+
+.voice-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center }
+#role-list .voice-entry button:last-child { padding: 8px; font-size: 13px; color: var(--primary) }

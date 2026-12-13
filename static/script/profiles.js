@@ -1,4 +1,4 @@
-import { bindVoiceEditor, localRequest, saveCharacter, referenceFile } from "./local.js";
+import { localRequest, saveCharacter, referenceFile } from "./local.js";
 import { cloneModes, modeMeta, modeNotes, visibility } from "../studio/modes.js";
 import { roleStorage } from "../generation/storage.js";
 import { showView } from "../shared/navigation.js";
@@ -8,7 +8,7 @@ const get = id => document.getElementById(id);
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const initial = name => Array.from(name.trim())[0]?.toUpperCase() || "+";
 
-export function bindProfiles({ form, roles, notify, save, reloadPresets, apply }) {
+export function bindProfiles({ form, roles, notify, save, openVoice, apply }) {
   const editor = get("role-form");
   const engine = editor.elements.engine;
   const name = get("role-name");
@@ -32,9 +32,11 @@ export function bindProfiles({ form, roles, notify, save, reloadPresets, apply }
   let busy = false;
 
   function setPresets(values) {
+    const current = preset.value;
     presets = values;
     preset.replaceChildren(new Option("使用参考音频", ""),
       ...values.map(item => new Option(item.name, item.name)));
+    preset.value = current;
   }
 
   function message(text = "", error = false) {
@@ -69,7 +71,27 @@ export function bindProfiles({ form, roles, notify, save, reloadPresets, apply }
         label.append(detail);
         button.append(avatar, label);
         button.onclick = () => choose(entry);
-        list.append(button);
+        if (entries !== presets) {
+          list.append(button);
+          continue;
+        }
+        const row = document.createElement("div");
+        row.className = "voice-entry";
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "编辑";
+        edit.setAttribute("aria-label", "编辑音色预设 " + entry.name);
+        edit.onclick = () => {
+          if (busy) return;
+          get("preset-audio").pause();
+          openVoice({preset: entry}, voice => {
+            describe();
+            renderList();
+            message("音色预设「" + voice.name + "」已保存到本机。");
+          });
+        };
+        row.append(button, edit);
+        list.append(row);
       }
     }
     if (!list.childElementCount) {
@@ -86,6 +108,7 @@ export function bindProfiles({ form, roles, notify, save, reloadPresets, apply }
     get("engine-help").textContent = modeNotes[id];
     get("role-analysis").hidden = !scene;
     get("role-preset-field").hidden = !cloneModes.includes(id) || !presets.length;
+    get("profile-voice-save").hidden = !cloneModes.includes(id) || !file;
     get("voice-sample").hidden = !usePreset;
     const sample = get("preset-audio");
     sample.pause();
@@ -176,17 +199,25 @@ export function bindProfiles({ form, roles, notify, save, reloadPresets, apply }
     }
   }
 
-  bindVoiceEditor(async voice => {
-    await reloadPresets();
+  function voiceSaved(voice, updated) {
     if (cloneModes.includes(engine.value)) {
       preset.value = voice.name;
       if (!name.value.trim()) name.value = voice.name;
-      dirty = true;
+      if (!updated) dirty = true;
       describe();
     }
     renderList();
     message("音色预设「" + voice.name + "」已保存到本机。");
-  });
+  }
+  get("voice-new").onclick = () => openVoice({}, voiceSaved);
+  get("profile-voice-save").onclick = () => {
+    preview.pause();
+    openVoice({file, title: name.value, text: fields.ref_text.value}, voiceSaved);
+  };
+  get("profile-voice-edit").onclick = () => {
+    get("preset-audio").pause();
+    openVoice({preset: presets.find(item => item.name === preset.value)}, voiceSaved);
+  };
   document.querySelector(".mast").addEventListener("click", event => {
     if (get("roles-view").hidden || !event.target.closest("nav button:not(#roles-nav)")) return;
     if (busy || (dirty && !confirm("离开将放弃暂未保存或应用的内容，继续吗？"))) {

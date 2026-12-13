@@ -40,9 +40,11 @@
         <div id="profile-reference">
           <input id="profile-file" type="file" accept=".wav,.mp3,.flac,.m4a,.ogg,.aac" hidden>
           <button type="button" class="secondary-button" id="profile-upload">选择参考音频</button>
+          <button type="button" id="profile-voice-save" hidden>保存为音色预设</button>
           <span id="role-file-note"></span><audio controls id="role-preview" hidden></audio>
         </div>
         <div id="voice-sample" hidden>
+          <button type="button" id="profile-voice-edit">编辑音色预设</button>
           <audio id="preset-audio" controls preload="none"></audio><p id="preset-transcript"></p>
         </div>
         <label hidden>参考音频逐字稿<textarea id="profile-transcript" rows="2"></textarea></label>

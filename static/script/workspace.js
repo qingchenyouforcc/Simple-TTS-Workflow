@@ -1,7 +1,7 @@
 import { applyAssetPath } from "../studio/assets.js";
 import { scriptText } from "./roles.js";
 
-export function bindRoleWorkspace({ form, restoreUpload, reloadPresets, refresh, notify, onRoleChange }) {
+export function bindRoleWorkspace({ form, restoreUpload, openVoice, refresh, notify, onRoleChange }) {
   const byId = id => document.getElementById(id);
   const toolbar = byId("role-bar");
   const tabs = byId("role-tabs");
@@ -50,7 +50,7 @@ export function bindRoleWorkspace({ form, restoreUpload, reloadPresets, refresh,
   };
 
   const profileOptions = {
-    form, roles, notify, save, reloadPresets,
+    form, roles, notify, save, openVoice,
     apply(editing, values) {
       if (editing) {
         if (editing !== active) select(editing);

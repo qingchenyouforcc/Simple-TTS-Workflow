@@ -1,3 +1,4 @@
+import { bindVoiceEditor } from "../script/voice-editor.js";
 import { roleLines } from "../script/roles.js";
 import { bindRoleWorkspace } from "../script/workspace.js";
 import { applyAssetPath, bindAssetPickers, bindSovitsPresets } from "./assets.js";
@@ -53,8 +54,34 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     if (file) transfer.items.add(file);
     refAudioInput.files = transfer.files;
   }
+  const voiceAction = document.querySelector("#studio-voice");
+  const openVoice = bindVoiceEditor(voice => {
+    const existing = voicePresets.find(item => item.name === voice.name);
+    if (existing) Object.assign(existing, voice);
+    else voicePresets.push(voice);
+    presetError = "";
+    renderVoicePresetOptions();
+    roles.setPresets(voicePresets);
+    if (voicePresetSelect.value === voice.name) {
+      voicePresetSelect.dispatchEvent(new Event("change", {bubbles:true}));
+    }
+    updateModeUI();
+  });
+  voiceAction.onclick = () => {
+    document.querySelector("#preview audio").pause();
+    openVoice({
+      preset: getSelectedVoicePreset(), file: voicePresetSelect.value ? null : refAudioInput.files[0],
+      title: roles.current, text: form.elements.ref_text.value,
+    }, (voice, updated) => {
+      if (!updated) {
+        voicePresetSelect.value = voice.name;
+        voicePresetSelect.dispatchEvent(new Event("change", {bubbles:true}));
+      }
+      showToast("音色预设「" + voice.name + "」已保存到本机");
+    });
+  };
   const roles = bindRoleWorkspace({
-    form, restoreUpload, reloadPresets: loadVoicePresets, refresh: updateModeUI, notify: showToast, onRoleChange,
+    form, restoreUpload, openVoice, refresh: updateModeUI, notify: showToast, onRoleChange,
   });
   for (const card of modeCards) {
     card.addEventListener("click", () => {
@@ -230,6 +257,8 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     const reference = form.elements.ref_audio_path;
     const usingLocalPath = modeInput.value === "gpt_sovits_v2" && (reference.value !== "" || reference.required);
     refAudioInput.disabled = !visibility.reference_audio.includes(modeInput.value) || Boolean(selectedPreset) || usingLocalPath;
+    voiceAction.hidden = !cloneModes.includes(modeInput.value);
+    voiceAction.textContent = selectedPreset ? "编辑音色预设" : refAudioInput.files.length ? "保存为音色预设" : "新建音色预设";
     uploadField.hidden = refAudioInput.disabled;
     previewAudio(refAudioInput.disabled ? null : refAudioInput.files[0]);
     uploadField.classList.toggle("has-file", Boolean(selectedPreset) || refAudioInput.files.length > 0);
@@ -510,7 +539,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     setFontSize,
     busy(value) {
       submit.disabled = value;
-      for (const control of form.querySelectorAll("#generate-all, #sidebar-open, .scene-mode-switch button, #role-bar button")) {
+      for (const control of form.querySelectorAll("#generate-all, #studio-voice, #sidebar-open, .scene-mode-switch button, #role-bar button")) {
         control.disabled = value;
       }
       submit.classList.toggle("is-loading", value);
