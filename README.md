@@ -1,10 +1,8 @@
-# Simple TTS Workflow
+# ![Simple TTS Workflow](docs/images/banner.png)
 
 在本机给多角色剧本配音。为每个角色选好音色和配音模式，一次生成全部角色，再逐句试听、重录和导出 WAV。
 
 [快速启动](#快速启动) · [多角色配音](#多角色配音) · [试听与导出](#试听与导出) · [数据与备份](#数据与备份) · [模型配置和 API](docs/reference.md)
-
-![Simple TTS Studio 生成结果页，示例中有四个角色、六句台词，第一句可对比四个版本](docs/images/studio.png)
 
 ## 快速启动
 
@@ -67,6 +65,8 @@ keyword：急切、制止、重读
 [查看八种模式的引擎、API 参数和 V2 权重配置](docs/reference.md#生成模式)
 
 ## 试听与导出
+
+![Simple TTS Studio 生成结果页，示例中有四个角色、六句台词，第一句可对比四个版本](docs/images/studio.png)
 
 | 页面 | 适合做什么 | 显示范围 |
 | --- | --- | --- |
