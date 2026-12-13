@@ -1,4 +1,6 @@
-# ![Simple TTS Workflow](docs/images/banner.png)
+![日落时分的录音棚](docs/images/banner.png)
+
+# Simple TTS Workflow
 
 在本机给多角色剧本配音。为每个角色选好音色和配音模式，一次生成全部角色，再逐句试听、重录和导出 WAV。
 
