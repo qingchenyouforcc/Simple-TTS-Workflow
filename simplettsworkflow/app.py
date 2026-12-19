@@ -43,7 +43,7 @@ from .presets.voice import VoicePreset, find_voice_preset, load_voice_presets
 
 configure_application_logging()
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Simple TTS Workflow", version="1.0.0")
+app = FastAPI(title="Simple TTS Workflow", version="1.1.0")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 service = QwenTTSService()
 SOVITS_PRESET_DIR = BASE_DIR / ".local-state" / "gpt-sovits-v2-presets"

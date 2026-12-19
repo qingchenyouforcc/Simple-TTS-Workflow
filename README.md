@@ -10,7 +10,7 @@
 
 ## 快速启动
 
-**[下载 Windows x64 便携版 v1.0.0](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.0.0/SimpleTTS-1.0.0-windows-x64.zip)** · [发布说明](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/tag/v1.0.0)
+**[下载 Windows x64 便携版 v1.1.0](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.1.0/SimpleTTS-1.1.0-windows-x64.zip)** · [发布说明](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/tag/v1.1.0)
 
 完整解压到可写的短路径，双击「一键启动.bat」即可打开工作台。便携版内置 Python 和 uv。首次生成需要联网下载数 GB 的推理依赖及对应模型，请保持启动窗口开启。推荐 NVIDIA 显卡、支持 CUDA 13 的驱动和 Vulkan 环境。
 

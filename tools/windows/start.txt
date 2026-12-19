@@ -1,4 +1,4 @@
-Simple TTS Workflow 1.0.0   |   Windows x64
+Simple TTS Workflow 1.1.0   |   Windows x64
 
 1. 完整解压到可写的短路径（例如 D:\SimpleTTS），不要直接在压缩包里运行。
 2. 双击「一键启动.bat」。浏览器未打开时访问 http://127.0.0.1:8000 。
