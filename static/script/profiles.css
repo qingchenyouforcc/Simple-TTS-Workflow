@@ -107,3 +107,19 @@
 
 .voice-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center }
 #role-list .voice-entry button:last-child { padding: 8px; font-size: 13px; color: var(--primary) }
+
+.cast-package-actions, #package-dialog footer { display: flex; flex-wrap: wrap; gap: 8px }
+#package-dialog { width: min(92vw, 520px); padding: 24px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px }
+#package-dialog::backdrop { background: #060809aa; backdrop-filter: blur(4px) }
+#package-dialog h2 { font-size: 20px }
+#package-dialog p { color: var(--text-soft); font-size: 13px; line-height: 1.65; margin: 12px 0; overflow-wrap: anywhere }
+#package-dialog label:not([hidden]) { display: flex; align-items: center; gap: 10px; cursor: pointer }
+#package-dialog input { accent-color: var(--primary); width: 16px; height: 16px; flex: none }
+#package-all { padding: 6px 10px; font-size: 14px }
+#package-list:not(:empty) { margin-top: 8px; border: 1px solid var(--border); border-radius: 12px; max-height: 42vh; overflow: auto; padding: 6px; font-size: 14px; overflow-wrap: anywhere }
+#package-list h3 { color: var(--text-faint); font-size: 12px; padding: 10px }
+#package-list :is(label,div) { padding: 9px 10px; border-radius: 7px }
+#package-list label:hover { background: var(--surface-soft) }
+#package-dialog footer { justify-content: flex-end; margin-top: 18px }
+#package-dialog #package-error { color: var(--danger) }
+#package-dialog .primary-button { width: auto; min-height: 40px; font-size: 14px; padding: 0 16px }

@@ -2,8 +2,25 @@
 <section id="roles-view" data-view-panel="roles" aria-label="角色" hidden>
   <header class="cast-heading">
     <h1>角色</h1>
-    <button id="role-back" class="secondary-button">← 返回工作台</button>
+    <div class="cast-package-actions">
+      <input id="package-file" type="file" accept=".zip,application/zip" hidden>
+      <button id="package-import" class="secondary-button">导入角色包</button>
+      <button id="package-export" class="secondary-button">导出角色包</button>
+      <button id="role-back" class="secondary-button">← 返回工作台</button>
+    </div>
   </header>
+  <dialog id="package-dialog" aria-labelledby="package-title">
+    <h2 id="package-title"></h2>
+    <p id="package-hint"></p>
+    <label id="package-all"><input type="checkbox"> 全选</label>
+    <div id="package-list"></div>
+    <p id="package-note"></p>
+    <p id="package-error" role="alert" hidden></p>
+    <footer>
+      <button id="package-cancel" class="secondary-button">取消</button>
+      <button id="package-confirm" class="primary-button"></button>
+    </footer>
+  </dialog>
   <div class="cast-grid">
     <aside class="cast-rail">
       <div class="cast-add">

@@ -170,6 +170,7 @@ export function bindSovitsPresets(form, showToast, updateReadiness) {
       const option = new Option(saved.name, saved.name);
       option.dataset.config = JSON.stringify(saved);
       picker.add(option);
+      document.getElementById("role-v2").add(option.cloneNode(true));
       manual ??= config;
       picker.value = saved.name;
       apply(saved);

@@ -1,7 +1,6 @@
 """User-created V2 configurations, kept outside the ordinary role library."""
 
 import hashlib
-import json
 import logging
 import shutil
 from pathlib import Path
@@ -9,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from fastapi import UploadFile
 
+from .records import read_record, write_record
 from ..desktop.folder_picker import ASSET_TYPES
 from ..engines.gpt_sovits import LANGUAGES, local_file
 
@@ -17,7 +17,18 @@ def list_presets(root: Path) -> list[dict]:
     presets = []
     for file in root.glob("*/preset.json"):
         try:
-            preset = json.loads(file.read_text(encoding="utf-8"))
+            preset = read_record(file, "gpt_sovits_v2", legacy=True)
+            if "reference" in preset:
+                reference = preset.pop("reference")
+                if not isinstance(reference, str) or not reference:
+                    raise ValueError("Missing V2 audio reference")
+                path = Path(reference)
+                if not path.is_absolute():
+                    path = (file.parent / path).resolve()
+                    if not path.is_relative_to(file.parent.resolve()):
+                        raise ValueError("Invalid relative V2 reference")
+                preset["ref_audio_path"] = str(path)
+                preset["ref_text"] = preset.pop("reference_text", None)
             fields = ("name", "ref_text", "prompt_lang", "text_lang", *ASSET_TYPES)
             if not isinstance(preset, dict) or not all(isinstance(preset.get(key), str) for key in fields):
                 raise ValueError("Invalid V2 preset fields")
@@ -59,7 +70,11 @@ def save_preset(root: Path, name: str, gpt_weights: str, sovits_weights: str,
             with (staged / filename).open("wb") as stream:
                 shutil.copyfileobj(upload.file, stream)
             config["ref_audio_path"] = str(destination / filename)
-        (staged / "preset.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+        record = config.copy()
+        reference = record.pop("ref_audio_path")
+        record["reference"] = filename if upload else reference
+        record["reference_text"] = record.pop("ref_text")
+        write_record(staged / "preset.json", "gpt_sovits_v2", record)
         try:
             staged.rename(destination)
         except OSError:

@@ -155,7 +155,7 @@ def _check_local_picker(request: Request):
         raise HTTPException(403, "请在运行工作台的本机打开文件夹选择器。")
 
 
-app.include_router(profile_router(BASE_DIR / ".local-state" / "characters.sqlite3", ROLE_DIR))
+app.include_router(profile_router(BASE_DIR / ".local-state" / "characters.sqlite3", ROLE_DIR, _check_local_picker))
 app.include_router(output_router(OUTPUT_DIR, _check_local_picker))
 
 

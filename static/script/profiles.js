@@ -3,12 +3,13 @@ import { cloneModes, modeMeta, modeNotes, visibility } from "../studio/modes.js"
 import { roleStorage } from "../generation/storage.js";
 import { showView } from "../shared/navigation.js";
 import { checkRole } from "./roles.js";
+import { bindPackages } from "./packages.js";
 
 const get = id => document.getElementById(id);
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const initial = name => Array.from(name.trim())[0]?.toUpperCase() || "+";
 
-export function bindProfiles({ form, roles, notify, save, openVoice, apply }) {
+export function bindProfiles({ form, roles, notify, save, openVoice, registerVoice, apply }) {
   const editor = get("role-form");
   const engine = editor.elements.engine;
   const name = get("role-name");
@@ -30,6 +31,28 @@ export function bindProfiles({ form, roles, notify, save, openVoice, apply }) {
   let selected, editing, stored, file, options, previewUrl;
   let dirty = false;
   let busy = false;
+
+  bindPackages({
+    available: () => ({ profiles, presets, selected, busy, dirty }),
+    notify,
+    async imported(result) {
+      profiles.push(...result.characters);
+      legacy = legacy.filter(item => !profiles.some(saved => sameName(item.name, saved.name)));
+      for (const voice of result.voices) registerVoice(voice);
+      for (const config of result.v2) {
+        const option = new Option(config.name, config.name);
+        option.dataset.config = JSON.stringify(config);
+        v2.add(option);
+        get("v2-preset").add(option.cloneNode(true));
+      }
+      search.value = "";
+      const first = result.characters[0] || presets.find(p => p.name === result.voices[0]?.name);
+      if (!dirty && first) await choose(first, true);
+      else renderList();
+      const count = result.characters.length + result.voices.length + result.v2.length;
+      message("已导入 " + count + " 项。" + (result.v2.length ? "V2 预设可在跨语言克隆中选择。" : ""));
+    },
+  });
 
   function setPresets(values) {
     const current = preset.value;

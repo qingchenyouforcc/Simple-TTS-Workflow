@@ -34,6 +34,10 @@ def test_independent_named_presets(monkeypatch, tmp_path):
     assert response.status_code == 201
     saved_file = Path(response.json()["ref_audio_path"])
     assert saved_file.is_relative_to(store) and saved_file.read_bytes() == b"test audio"
+    record = json.loads((saved_file.parent / "preset.json").read_text(encoding="utf8"))
+    assert record["kind"] == "gpt_sovits_v2" and record["schema_version"] == 1
+    assert record["reference"] == saved_file.name and record["reference_text"] == "Hello."
+    assert response.json() in list_presets(store)
     assert client.post(endpoint, data=uploaded | {"name": "缺少音频"}).status_code == 400
 
 

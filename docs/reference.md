@@ -40,6 +40,53 @@ V2 预设单独保存在 `.local-state/gpt-sovits-v2-presets/` 中。工作台�
 - Qwen3-TTS VoiceDesign：`Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`
 - 情绪分析：`bartowski/Qwen_Qwen3.5-2B-GGUF` 中的 `Qwen_Qwen3.5-2B-Q4_K_M.gguf`
 
+## 本地配置格式
+
+新建的角色、音色和 V2 预设统一使用 UTF-8 JSON，每个文件保存一个对象。顶层的 `schema_version` 为整数 `1`，`kind` 标识记录类型。可用 [JSON Schema](profile.schema.json) 检查文件结构。跨机器分享请使用「导出角色包」，ZIP 内的 `manifest.json` 使用独立的包版本标记 `SimpleTTSWorkflow/1`。
+
+### 角色
+
+`.local-state/characters/<id>.json` 中的 `id` 与文件名一致，改显示名时只改 `name`。下面的角色使用共享音色 Alice。
+
+```json
+{
+  "schema_version": 1,
+  "kind": "character",
+  "id": "0123456789abcdef0123456789abcdef",
+  "name": "旁白",
+  "engine": "vox_controllable_clone",
+  "mode": "assisted",
+  "preset": "Alice",
+  "options": { "emotion_instruction": "平静、自然" },
+  "filename": null,
+  "reference": null
+}
+```
+
+角色自带音频时，`filename` 保留原始文件名，`reference` 指向同目录下由程序生成的 `<角色 ID>-<音频 ID>.<扩展名>`。请通过角色页更换录音。角色通过 `preset` 引用共享音色，通过 `options.v2Preset` 引用 V2 预设。工作台台词另存于浏览器草稿。
+
+首次访问角色库且新目录不存在时，程序只读打开旧 SQLite 库，先在临时目录转换全部记录，再发布新目录。转换失败会保留原库。迁移后请保留新目录，即使已清空角色。若删除整个新目录且旧库仍在，下次访问会再次执行迁移。
+
+### GPT-SoVITS V2 预设
+
+`.local-state/gpt-sovits-v2-presets/<目录>/preset.json` 将上传的音频存为相对路径。直接选择的外部素材和权重保留本机绝对路径。权重为空时使用默认模型。
+
+```json
+{
+  "schema_version": 1,
+  "kind": "gpt_sovits_v2",
+  "name": "旁白 V2",
+  "reference": "reference.wav",
+  "reference_text": "大家好。",
+  "prompt_lang": "zh",
+  "text_lang": "auto",
+  "gpt_weights": "",
+  "sovits_weights": ""
+}
+```
+
+旧版未标版本的预设可继续使用，V2 的旧字段 `ref_audio_path` 和 `ref_text` 仍可读取。HTTP 接口字段保持不变。
+
 ## 音色预设
 
 VoxCPM2 和 Qwen3-TTS 克隆模式可以从 `role/` 读取音色预设。每个预设放在一个独立子目录中：
@@ -47,14 +94,16 @@ VoxCPM2 和 Qwen3-TTS 克隆模式可以从 `role/` 读取音色预设。每个�
 ```text
 role/
   alice/
-    preset.json
+    voice.json
     alice.mp3
 ```
 
-`preset.json` 格式：
+新建的 `voice.json` 使用以下格式，已有的 `preset.json` 等文件名仍然支持。
 
 ```json
 {
+  "schema_version": 1,
+  "kind": "voice",
   "name": "Alice",
   "reference": "alice.mp3",
   "reference_text": "这里填写参考音频中实际说出的完整内容。"

@@ -1,16 +1,17 @@
-import json
 import shutil
 import mimetypes
-from contextlib import closing
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 from threading import Lock
 from uuid import uuid4
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
 
-from .characters import connect, list_characters, save_character
+from .characters import character_root, delete_character, list_characters, read_character, save_character
+from .records import read_record, write_record
+from .packages import Selection, export_package, import_package
 from .voice import SUPPORTED_AUDIO_EXTENSIONS, find_voice_preset, load_voice_presets
 
 
@@ -21,31 +22,60 @@ def _validate_audio(audio: UploadFile) -> str:
     return suffix
 
 
-def profile_router(database: Path, voices: Path):
+def profile_router(database: Path, voices: Path, check_local=None):
     router = APIRouter(prefix="/api")
     lock = Lock()
+    v2_root = database.parent / "gpt-sovits-v2-presets"
+
+    @router.post("/packages/export")
+    def package_download(request: Request, selection: Selection):
+        if check_local:
+            check_local(request)
+        output = TemporaryFile()
+        try:
+            with lock:
+                export_package(database, voices, v2_root, selection, output)
+        except (OSError, ValueError) as exc:
+            output.close()
+            raise HTTPException(400, "无法打包，请检查参考音频是否存在、预设配置是否完整。") from exc
+        except Exception:
+            output.close()
+            raise
+        return StreamingResponse(iter(lambda: output.read(1024 * 1024), b""), media_type="application/zip",
+                                 background=BackgroundTask(output.close),
+                                 headers={"Content-Disposition": "attachment; filename=SimpleTTS.zip"})
+
+    @router.post("/packages/import")
+    def package_upload(request: Request, file: UploadFile = File(...), preview: bool = True):
+        if check_local:
+            check_local(request)
+        with lock:
+            return import_package(database, voices, v2_root, file, preview)
 
     @router.get("/characters")
     def characters():
-        return list_characters(database)
+        with lock:
+            return list_characters(database)
 
     @router.post("/characters")
     def save(config: str = Form(...), key: str = Form(""), audio: UploadFile | None = File(None)):
-        return save_character(database, key, config, audio)
+        with lock:
+            return save_character(database, key, config, audio)
 
     @router.get("/characters/{key}/audio")
     def character_audio(key: str):
-        with closing(connect(database)) as db:
-            item = db.execute("SELECT filename,audio FROM characters WHERE id=?", (key,)).fetchone()
-        if not item or not item[1]:
+        with lock:
+            item = read_character(character_root(database), key)
+            data = item[1].read_bytes() if item and item[1] and item[1].is_file() else None
+        if not data:
             raise HTTPException(404, "找不到角色参考音频。")
-        return Response(item[1], media_type=mimetypes.guess_type(item[0])[0] or "application/octet-stream",
+        return Response(data, media_type=mimetypes.guess_type(item[0]['filename'])[0] or "application/octet-stream",
                         headers={"Cache-Control": "no-store"})
 
     @router.delete("/characters/{key}")
     def remove(key: str):
-        with closing(connect(database)) as db, db:
-            db.execute("DELETE FROM characters WHERE id=?", (key,))
+        with lock:
+            delete_character(character_root(database), key)
         return {"ok": True}
 
     @router.get("/voice-presets/audio")
@@ -71,7 +101,7 @@ def profile_router(database: Path, voices: Path):
             with (folder / filename).open("wb") as stream:
                 shutil.copyfileobj(audio.file, stream)
             config = {"name": name, "reference": filename, "reference_text": ref_text.strip()}
-            (folder / "voice.json").write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+            write_record(folder / "voice.json", "voice", config)
             folder.rename(voices / ("voice-" + uuid4().hex))
         return {"name": name, "audio_filename": filename, "ref_text": ref_text.strip()}
 
@@ -88,7 +118,7 @@ def profile_router(database: Path, voices: Path):
             path = preset.config_path
             if path.is_symlink() or path.parent.resolve().parent != voices.resolve():
                 raise HTTPException(400, "请在音色预设目录中编辑原始配置。")
-            config = json.loads(path.read_text(encoding="utf-8"))
+            config = read_record(path, "voice", legacy=True)
             config["reference_text"] = transcript
             filename = preset.audio_filename
             # Publish the JSON last. Other presets can reference the original audio.
@@ -99,7 +129,7 @@ def profile_router(database: Path, voices: Path):
                         shutil.copyfileobj(audio.file, stream)
                     config["reference"] = filename
                 staged = Path(temp) / "voice.json"
-                staged.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+                write_record(staged, "voice", config)
                 if audio:
                     (Path(temp) / filename).rename(path.parent / filename)
                 staged.replace(path)

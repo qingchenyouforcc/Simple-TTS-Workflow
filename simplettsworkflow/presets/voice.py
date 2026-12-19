@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+from .records import read_record
 
 logger = logging.getLogger(__name__)
 
@@ -61,17 +61,16 @@ def find_voice_preset(role_dir: Path, name: str) -> VoicePreset | None:
 
 def parse_voice_preset(config_path: Path, role_dir: Path) -> VoicePreset | None:
     try:
-        fields = json.loads(config_path.read_text(encoding="utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        fields = read_record(config_path, "voice", legacy=True)
+    except (OSError, ValueError) as exc:
         logger.warning("Skipping invalid voice preset config: file=%s error=%s", config_path, exc)
         return None
-    if not isinstance(fields, dict):
-        logger.warning("Skipping voice preset with non-object JSON: file=%s", config_path)
+    if not all(isinstance(fields.get(key), str) for key in ("name", "reference", "reference_text")):
+        logger.warning("Skipping voice preset with invalid fields: file=%s", config_path)
         return None
-
-    name = str(fields.get("name", "")).strip()
-    audio_value = str(fields.get("reference", "")).strip()
-    ref_text = str(fields.get("reference_text", "")).strip()
+    name = fields["name"].strip()
+    audio_value = fields["reference"].strip()
+    ref_text = fields["reference_text"].strip()
     if not name or not audio_value or not ref_text:
         logger.warning("Skipping incomplete voice preset: file=%s", config_path)
         return None

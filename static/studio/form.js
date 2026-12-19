@@ -55,7 +55,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     refAudioInput.files = transfer.files;
   }
   const voiceAction = document.querySelector("#studio-voice");
-  const openVoice = bindVoiceEditor(voice => {
+  function registerVoice(voice) {
     const existing = voicePresets.find(item => item.name === voice.name);
     if (existing) Object.assign(existing, voice);
     else voicePresets.push(voice);
@@ -66,7 +66,8 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
       voicePresetSelect.dispatchEvent(new Event("change", {bubbles:true}));
     }
     updateModeUI();
-  });
+  }
+  const openVoice = bindVoiceEditor(registerVoice);
   voiceAction.onclick = () => {
     document.querySelector("#preview audio").pause();
     openVoice({
@@ -81,7 +82,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     });
   };
   const roles = bindRoleWorkspace({
-    form, restoreUpload, openVoice, refresh: updateModeUI, notify: showToast, onRoleChange,
+    form, restoreUpload, openVoice, registerVoice, refresh: updateModeUI, notify: showToast, onRoleChange,
   });
   for (const card of modeCards) {
     card.addEventListener("click", () => {
