@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +10,12 @@ from .records import read_record
 logger = logging.getLogger(__name__)
 
 SUPPORTED_AUDIO_EXTENSIONS = {".wav", ".mp3", ".flac", ".m4a", ".ogg"}
+
+
+def voice_id(config_path: Path) -> str:
+    """Use the portable config location, independent of audio replacement and install root."""
+    relative = config_path.parent.name + "/" + config_path.name
+    return hashlib.sha256(relative.encode("utf-8")).hexdigest()[:32]
 
 
 @dataclass(frozen=True)
@@ -25,6 +32,7 @@ class VoicePreset:
     def to_response(self) -> dict[str, str]:
         return {
             "name": self.name,
+            "voice_id": voice_id(self.config_path),
             "audio_filename": self.audio_filename,
             "ref_text": self.ref_text,
         }

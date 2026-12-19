@@ -392,6 +392,8 @@ def test_vox_controllable_clone_uses_service(monkeypatch, tmp_path: Path) -> Non
 
 
 def test_voice_presets_endpoint_returns_available_presets(monkeypatch, tmp_path: Path) -> None:
+    from simplettsworkflow.presets.voice import voice_id
+
     preset_dir = tmp_path / "alice"
     preset_dir.mkdir()
     preset_audio = preset_dir / "alice.mp3"
@@ -416,6 +418,7 @@ def test_voice_presets_endpoint_returns_available_presets(monkeypatch, tmp_path:
             {
                 "name": "Alice",
                 "audio_filename": "alice.mp3",
+                "voice_id": voice_id(preset_dir / "preset.json"),
                 "ref_text": "hello from alice",
             }
         ]

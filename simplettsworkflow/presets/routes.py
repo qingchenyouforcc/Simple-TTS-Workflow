@@ -12,7 +12,7 @@ from starlette.background import BackgroundTask
 from .characters import character_root, delete_character, list_characters, read_character, save_character
 from .records import read_record, write_record
 from .packages import Selection, export_package, import_package
-from .voice import SUPPORTED_AUDIO_EXTENSIONS, find_voice_preset, load_voice_presets
+from .voice import SUPPORTED_AUDIO_EXTENSIONS, find_voice_preset, load_voice_presets, voice_id
 
 
 def _validate_audio(audio: UploadFile) -> str:
@@ -102,8 +102,10 @@ def profile_router(database: Path, voices: Path, check_local=None):
                 shutil.copyfileobj(audio.file, stream)
             config = {"name": name, "reference": filename, "reference_text": ref_text.strip()}
             write_record(folder / "voice.json", "voice", config)
-            folder.rename(voices / ("voice-" + uuid4().hex))
-        return {"name": name, "audio_filename": filename, "ref_text": ref_text.strip()}
+            destination = voices / ("voice-" + uuid4().hex)
+            folder.rename(destination)
+        return {"name": name, "voice_id": voice_id(destination / "voice.json"),
+                "audio_filename": filename, "ref_text": ref_text.strip()}
 
     @router.put("/voice-presets")
     def update_voice(name: str = Form(...), ref_text: str = Form(...), audio: UploadFile | None = File(None)):
@@ -133,6 +135,7 @@ def profile_router(database: Path, voices: Path, check_local=None):
                 if audio:
                     (Path(temp) / filename).rename(path.parent / filename)
                 staged.replace(path)
-            return {"name": preset.name, "audio_filename": filename, "ref_text": transcript}
+            return {"name": preset.name, "voice_id": voice_id(path),
+                    "audio_filename": filename, "ref_text": transcript}
 
     return router

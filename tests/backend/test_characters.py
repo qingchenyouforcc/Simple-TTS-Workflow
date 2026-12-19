@@ -58,12 +58,20 @@ def test_update_voice_keeps_character_links_and_other_audio_references(tmp_path)
     role = {"name": "Alice", "engine": "scene_dubbing", "preset": "A"}
     assert api.post("/api/characters", data={"config": json.dumps(role)}).is_success
     url = "/api/voice-presets"
+
+    def voice_ids():
+        return {v.name: v.to_response()["voice_id"] for v in load_voice_presets(tmp_path / "role")}
+
+    ids = voice_ids()
+    assert ids["A"] != ids["B"]
     data = {"name": "A", "ref_text": "new transcript"}
     assert api.put(url, data=data).json()["audio_filename"] == "old.wav"
     assert api.put(url, data=data, files={"audio": ("bad.txt", b"bad")}).status_code == 400
     assert api.put(url, data={**data, "name": "missing"}).status_code == 404
-    assert api.put(url, data=data, files={"audio": ("new.wav", b"new")}).is_success
+    updated = api.put(url, data=data, files={"audio": ("new.wav", b"new")})
+    assert updated.json()["voice_id"] == ids["A"]
     reopened = local_client(tmp_path)
+    assert ids == voice_ids()
     assert reopened.get("/api/characters").json()[0]["preset"] == "A"
     assert reopened.get(url + "/audio", params={"name": "A"}).content == b"new"
     assert reopened.get(url + "/audio", params={"name": "B"}).content == b"old"

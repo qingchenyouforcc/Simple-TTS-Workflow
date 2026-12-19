@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import sovits
 from .characters import Character, character_root, delete_character, list_characters, read_character, write_character
 from .records import write_record
-from .voice import SUPPORTED_AUDIO_EXTENSIONS, load_voice_presets
+from .voice import SUPPORTED_AUDIO_EXTENSIONS, load_voice_presets, voice_id
 from ..desktop.folder_picker import ASSET_TYPES
 from ..engines.gpt_sovits import LANGUAGES, local_file
 
@@ -205,7 +205,8 @@ def install(root, voices, v2_root, archive, package, roles, sounds, cross):
                 folder = voices / ("voice-" + uuid4().hex)
                 stage.rename(folder)
                 created.append(folder)
-            result["voices"].append(dict(name=name, ref_text=voice.ref_text, audio_filename=filename))
+            result["voices"].append(dict(name=name, ref_text=voice.ref_text, audio_filename=filename,
+                                         voice_id=voice_id(folder / "voice.json")))
         for entry in package.v2:
             with archive.open(entry.audio) as stream:
                 audio = UploadFile(stream, filename=entry.audio)
