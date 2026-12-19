@@ -16,3 +16,8 @@
 .take-choices button { font-size: 12px; min-height: 28px; padding: 4px 10px }
 .take-choices [aria-pressed=true] { border-color: var(--primary) }
 .regenerate-one + button { color: var(--text-faint); font-size: 16px }
+.review-tools { font-size: 12px; color: var(--text-soft); flex-wrap: wrap }
+.review-detail summary { cursor: pointer; overflow-wrap: anywhere }
+.review-detail summary.pass { color: var(--primary) }
+.review-detail summary.check { color: var(--text) }
+.review-detail summary.error, .review-detail summary.unavailable { color: var(--danger) }

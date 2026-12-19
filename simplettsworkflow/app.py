@@ -326,6 +326,23 @@ async def generate(
     )
 
 
+class ReviewRequest(BaseModel):
+    candidate_id: str = Field(min_length=1, max_length=2048)
+    text: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/api/results/review")
+def review_candidate(request: ReviewRequest):
+    try:
+        path = candidate_store.resolve(request.candidate_id)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail="无效的音频版本") from exc
+    prepare_engines()
+    from .generation.review import review
+
+    return review(path, request.text)
+
+
 @app.post("/api/results/retain")
 def retain_candidates(request: RetainCandidatesRequest):
     try:

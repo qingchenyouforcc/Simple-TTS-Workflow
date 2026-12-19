@@ -1,10 +1,11 @@
 import { showView } from "../shared/navigation.js";
+import { createReview, needsReview, showReview } from "./review.js";
 import { batchId, focusTrack, matches, node, replaceTracks, roleKey, roleTabs, track } from "../recordings/controls.js";
 
 const get = id => document.getElementById(id);
 const selected = group => group.versions[group.selected];
 
-export function createResults({ select, regenerateOne, regenerate, clear, retain, showToast, openLibrary }) {
+export function createResults({ select, regenerateOne, regenerate, clear, retain, showToast, openLibrary, saveReviews }) {
   const list = get("result-list");
   const search = get("result-search");
   const multiple = get("result-multiple");
@@ -15,11 +16,19 @@ export function createResults({ select, regenerateOne, regenerate, clear, retain
   let batches = [];
   let busy = false;
   let count = 3;
+  const filter = get("review-filter");
+  filter.onclick = () => { filter.ariaPressed = String(filter.ariaPressed !== "true"); draw(); };
+  const review = createReview(() => batches.flatMap(batch => batch.resultGroups), item => {
+    if (filter.ariaPressed === "true") return draw();
+    const i = visible.findIndex(group => group.versions.some(v => v.item === item));
+    if (i >= 0) showReview(list.children[i], visible[i]);
+  }, saveReviews);
 
   function row(group) {
     const { item, analysis } = selected(group);
     const card = track(item, group.index, showToast);
     const copy = card.querySelector(".recording-copy");
+    copy.append(node("details", "", "review-detail"));
     if (analysis) {
       const details = node("details");
       details.append(node("summary", "配音指令"));
@@ -55,6 +64,7 @@ export function createResults({ select, regenerateOne, regenerate, clear, retain
     jump.onclick = () => openLibrary(batchId(item), roleKey(item.role), item.url);
     tools.append(retry, jump);
     card.append(tools);
+    showReview(card, group);
     return card;
   }
 
@@ -67,8 +77,9 @@ export function createResults({ select, regenerateOne, regenerate, clear, retain
     const versions = scoped.filter(group => group.versions.length > 1);
     multiple.hidden = !versions.length;
     if (!versions.length) multiple.ariaPressed = "false";
-    const filtered = query || multiple.ariaPressed === "true";
+    const filtered = query || multiple.ariaPressed === "true" || filter.ariaPressed === "true";
     const next = scoped.filter(group => (multiple.ariaPressed !== "true" || group.versions.length > 1)
+      && (filter.ariaPressed !== "true" || needsReview(group))
       && (!query || group.versions.some(version => matches(version.item, query))));
     const index = next.indexOf(changedGroup);
     if (index >= 0 && next.length === visible.length && next.every((group, i) => visible[i] === group)) {
@@ -118,6 +129,7 @@ export function createResults({ select, regenerateOne, regenerate, clear, retain
   return {
     locate(group) {
       search.value = "";
+      filter.ariaPressed = "false";
       multiple.ariaPressed = "false";
       tabs.select(roleKey(group.role));
       draw();
@@ -127,6 +139,7 @@ export function createResults({ select, regenerateOne, regenerate, clear, retain
     render(next, changedGroup) {
       batches = next;
       draw(changedGroup);
+      review();
     },
     busy(value) {
       busy = value;

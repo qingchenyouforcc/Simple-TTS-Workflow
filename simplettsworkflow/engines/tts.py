@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from io import BytesIO
 import logging
 import os
 import shutil
@@ -14,6 +15,7 @@ from typing import Any
 import soundfile as sf
 
 from . import gpt_sovits
+from .interjections import elongation, spoken, stretch
 
 from .emotion import AssistedSceneInput, EmotionAnalysis, EmotionAnalyzer
 from .model_download import resolve_huggingface_model
@@ -199,7 +201,7 @@ class QwenTTSService:
 
         languages = self._languages_for_batch(language, len(clean_texts))
 
-        target_text: str | list[str] = clean_texts[0] if len(clean_texts) == 1 else clean_texts
+        target_text = _qwen_target(clean_texts)
         report("合成语音")
         wavs, sample_rate = model.generate_voice_clone(
             text=target_text,
@@ -213,7 +215,7 @@ class QwenTTSService:
         for index, (original_text, wav) in enumerate(zip(clean_texts, wavs), start=1):
             filename = f"line_{index:03}.wav"
             audio_path = output_run_dir / filename
-            sf.write(str(audio_path), wav, sample_rate)
+            sf.write(str(audio_path), stretch(original_text, wav, sample_rate), sample_rate)
             items.append(
                 GeneratedAudio(
                     index=index,
@@ -255,10 +257,14 @@ class QwenTTSService:
         try:
             report("合成语音")
             for index, text in enumerate(clean_texts, 1):
-                audio = gpt_sovits.synthesize(text, text_lang, ref_audio_path, prompt, prompt_lang, gpt, sovits)
+                audio = gpt_sovits.synthesize(spoken(text), text_lang, ref_audio_path, prompt, prompt_lang, gpt, sovits)
                 filename = f"line_{index:03}.wav"
                 path = run_dir / filename
-                path.write_bytes(audio)
+                if elongation(text) > 1:
+                    samples, rate = sf.read(BytesIO(audio), dtype="float32")
+                    sf.write(str(path), stretch(text, samples, rate), rate)
+                else:
+                    path.write_bytes(audio)
                 report("合成语音", index)
                 items.append(GeneratedAudio(index, text, filename, str(path), audio_url(self.output_dir, path)))
             report("保存音频")
@@ -312,7 +318,7 @@ class QwenTTSService:
                 _preview(text),
             )
             wav = model.generate(
-                text=_apply_vox_control_prefix(text, style_instruction),
+                text=_apply_vox_control_prefix(spoken(text), style_instruction),
                 reference_wav_path=str(ref_audio_path),
                 cfg_value=cfg_value,
                 inference_timesteps=inference_timesteps,
@@ -419,7 +425,7 @@ class QwenTTSService:
                 _preview(analysis.text),
             )
             wav = model.generate(
-                text=_apply_vox_control_prefix(analysis.text, analysis.instruction),
+                text=_apply_vox_control_prefix(spoken(analysis.text), analysis.instruction),
                 reference_wav_path=str(ref_audio_path),
                 cfg_value=cfg_value,
                 inference_timesteps=inference_timesteps,
@@ -497,7 +503,7 @@ class QwenTTSService:
         for index, text in enumerate(clean_texts, start=1):
             logger.info("Vox design line started: line=%s/%s text=%s", index, len(clean_texts), _preview(text))
             wav = model.generate(
-                text=_apply_vox_control_prefix(text, style_instruction),
+                text=_apply_vox_control_prefix(spoken(text), style_instruction),
                 cfg_value=cfg_value,
                 inference_timesteps=inference_timesteps,
                 normalize=normalize,
@@ -560,7 +566,7 @@ class QwenTTSService:
         for index, text in enumerate(clean_texts, start=1):
             logger.info("Vox Hi-Fi clone line started: line=%s/%s text=%s", index, len(clean_texts), _preview(text))
             wav = model.generate(
-                text=text,
+                text=spoken(text),
                 prompt_wav_path=str(ref_audio_path),
                 prompt_text=clean_ref_text,
                 reference_wav_path=str(ref_audio_path),
@@ -614,7 +620,7 @@ class QwenTTSService:
             output_run_dir,
         )
         languages = self._languages_for_batch(language, len(clean_texts))
-        target_text: str | list[str] = clean_texts[0] if len(clean_texts) == 1 else clean_texts
+        target_text = _qwen_target(clean_texts)
         instruct: str | list[str] = instruction if len(clean_texts) == 1 else [instruction] * len(clean_texts)
 
         report("合成语音")
@@ -686,7 +692,7 @@ class QwenTTSService:
             ref_text=clean_ref_text,
         )
         languages = self._languages_for_batch(language, len(clean_texts))
-        target_text: str | list[str] = clean_texts[0] if len(clean_texts) == 1 else clean_texts
+        target_text = _qwen_target(clean_texts)
         report("合成语音")
         wavs, sample_rate = clone_model.generate_voice_clone(
             text=target_text,
@@ -744,7 +750,7 @@ class QwenTTSService:
         for index, (original_text, wav) in enumerate(zip(clean_texts, wavs), start=1):
             filename = f"line_{index:03}.wav"
             audio_path = output_run_dir / filename
-            sf.write(str(audio_path), wav, sample_rate)
+            sf.write(str(audio_path), stretch(original_text, wav, sample_rate), sample_rate)
             logger.info(
                 "Generated audio written: index=%s filename=%s sample_rate=%s path=%s",
                 index,
@@ -819,6 +825,10 @@ def _clean_texts(texts: list[str]) -> list[str]:
     if not clean_texts:
         raise ValueError("At least one target text line is required.")
     return clean_texts
+
+
+def _qwen_target(texts: list[str]) -> str | list[str]:
+    return spoken(texts[0]) if len(texts) == 1 else [spoken(text) for text in texts]
 
 
 def _apply_vox_control_prefix(text: str, style_instruction: str | None) -> str:

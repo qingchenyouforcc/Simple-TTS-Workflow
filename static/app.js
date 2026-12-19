@@ -44,6 +44,7 @@ const monitor = createMonitor({
 });
 const library = bindLibrary(showToast, group => results.locate(group));
 const results = createResults({
+  saveReviews: () => scheduleSave(),
   openLibrary: library.open,
   select: generation.select,
   regenerateOne: generation.regenerateOne,
