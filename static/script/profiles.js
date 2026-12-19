@@ -1,20 +1,20 @@
+import { resolveVoice, selectReference, selectedVoiceId } from "../voices/lookup.js";
 import { localRequest, saveCharacter, referenceFile } from "./local.js";
 import { cloneModes, modeMeta, modeNotes, visibility } from "../studio/modes.js";
 import { roleStorage } from "../generation/storage.js";
 import { showView } from "../shared/navigation.js";
-import { checkRole } from "./roles.js";
+import { roleRows, sameName, linkedDraft } from "./identity.js";
+import { guardEditor } from "../shared/editor-guard.js";
 import { bindPackages } from "./packages.js";
 
 const get = id => document.getElementById(id);
-const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const initial = name => Array.from(name.trim())[0]?.toUpperCase() || "+";
 
-export function bindProfiles({ form, roles, notify, save, openVoice, registerVoice, apply }) {
+export function bindProfiles({ form, roles, notify, save, openVoice, registerVoice, sync, apply }) {
   const editor = get("role-form");
   const engine = editor.elements.engine;
   const name = get("role-name");
   const preset = get("role-preset");
-  const source = get("role-source");
   const mode = get("role-delivery");
   const feedback = get("role-feedback");
   const search = get("role-search");
@@ -32,6 +32,16 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
   let dirty = false;
   let busy = false;
 
+  const mayLeave = guardEditor(get("roles-view"), editor, get("profile-save"), () => dirty, () => busy);
+  const rows = () => roleRows(profiles, roles, legacy);
+  const status = get("role-state");
+  function changed() {
+    dirty = true;
+    updateApplyLabel();
+    status.textContent = "未保存";
+    message();
+  }
+
   bindPackages({
     available: () => ({ profiles, presets, selected, busy, dirty }),
     notify,
@@ -46,7 +56,7 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
         get("v2-preset").add(option.cloneNode(true));
       }
       search.value = "";
-      const first = result.characters[0] || presets.find(p => p.name === result.voices[0]?.name);
+      const first = result.characters[0];
       if (!dirty && first) await choose(first, true);
       else renderList();
       const count = result.characters.length + result.voices.length + result.v2.length;
@@ -59,7 +69,7 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     presets = values;
     preset.replaceChildren(new Option("使用参考音频", ""),
       ...values.map(item => new Option(item.name, item.name)));
-    preset.value = current;
+    selectReference(preset, current, options?.voiceId);
   }
 
   function message(text = "", error = false) {
@@ -72,56 +82,34 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     const list = get("role-list");
     list.replaceChildren();
     const query = search.value.trim().toLowerCase();
-    for (const [title, entries] of [
-      ["工作台", roles], ["本地角色", profiles], ["浏览器中的旧角色 · 选中后可保存到本机", legacy], ["音色预设", presets],
-    ]) {
-      const items = entries.filter(entry => entry.name.toLowerCase().includes(query));
-      if (!items.length) continue;
-      const heading = document.createElement("h3");
-      heading.textContent = title + " · " + items.length;
-      list.append(heading);
-      for (const entry of items) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.setAttribute("aria-pressed", String(selected === entry));
-        const avatar = document.createElement("span");
-        avatar.className = "cast-avatar";
-        avatar.textContent = initial(entry.name);
-        const label = document.createElement("span");
-        label.textContent = entry.name;
-        const detail = document.createElement("small");
-        detail.textContent = entry.audio_filename || modeMeta[entry.engine || "scene_dubbing"].title;
-        label.append(detail);
-        button.append(avatar, label);
-        button.onclick = () => choose(entry);
-        if (entries !== presets) {
-          list.append(button);
-          continue;
-        }
-        const row = document.createElement("div");
-        row.className = "voice-entry";
-        const edit = document.createElement("button");
-        edit.type = "button";
-        edit.textContent = "编辑";
-        edit.setAttribute("aria-label", "编辑音色预设 " + entry.name);
-        edit.onclick = () => {
-          if (busy) return;
-          get("preset-audio").pause();
-          openVoice({preset: entry}, voice => {
-            describe();
-            renderList();
-            message("音色预设「" + voice.name + "」已保存到本机。");
-          });
-        };
-        row.append(button, edit);
-        list.append(row);
-      }
+    for (const {entry, stored: saved, draft, legacy: old} of rows()) {
+      if (!entry.name.toLowerCase().includes(query)) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(entry === selected || Boolean(draft && draft === selected)));
+      const avatar = document.createElement("span");
+      avatar.className = "cast-avatar";
+      avatar.textContent = initial(entry.name);
+      const label = document.createElement("span");
+      label.textContent = entry.name;
+      const detail = document.createElement("small");
+      detail.textContent = modeMeta[entry.engine || "scene_dubbing"].title + " · " +
+        (old ? "旧版角色" : !saved ? "仅工作台" : draft?.profileId ? "已关联" : "本地");
+      label.append(detail);
+      button.append(avatar, label);
+      button.onclick = () => choose(entry);
+      list.append(button);
     }
     if (!list.childElementCount) {
       const empty = document.createElement("p");
-      empty.textContent = query ? "没有匹配的角色或预设" : "还没有角色。填写右侧设置后即可保存。";
+      empty.textContent = query ? "没有匹配的角色" : "还没有角色。填写右侧设置后即可保存。";
       list.append(empty);
     }
+  }
+
+  function updateApplyLabel() {
+    get("role-apply").textContent = dirty && stored ? "保存并应用 →" :
+      !stored ? "临时使用 →" : editing ? "应用到工作台 →" : "加入工作台 →";
   }
 
   function describe() {
@@ -130,12 +118,15 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     const usePreset = cloneModes.includes(id) && preset.value;
     get("engine-help").textContent = modeNotes[id];
     get("role-analysis").hidden = !scene;
-    get("role-preset-field").hidden = !cloneModes.includes(id) || !presets.length;
+    get("role-preset-field").hidden = !cloneModes.includes(id);
     get("profile-voice-save").hidden = !cloneModes.includes(id) || !file;
-    get("voice-sample").hidden = !usePreset;
+    get("role-voices-link").hidden = !cloneModes.includes(id);
+    get("sample-name").textContent = usePreset || "";
+    const available = presets.some(item => item.name === usePreset);
+    get("voice-sample").hidden = !available;
     const sample = get("preset-audio");
     sample.pause();
-    if (usePreset) {
+    if (available) {
       sample.src = "/api/voice-presets/audio?name=" + encodeURIComponent(usePreset);
       get("preset-transcript").textContent = presets.find(item => item.name === usePreset)?.ref_text || "";
     } else sample.removeAttribute("src");
@@ -146,10 +137,14 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     fields.ref_text.parentElement.hidden = !visibility.reference_text.includes(id) || Boolean(usePreset);
     fields.emotion_instruction.parentElement.hidden = !visibility.style.includes(id);
     fields.design_ref_text.parentElement.hidden = id !== "voice_design_then_clone";
-    source.placeholder = scene && mode.value === "assisted"
-      ? "Wait... really?\n先迟疑，短暂停顿后轻声反问。\nkeyword：犹豫，惊讶" : "每行一句，只填写要朗读的内容";
+    const draftNote = get("role-draft");
+    draftNote.hidden = !editing && !stored;
+    draftNote.textContent = editing ? (stored && editing.profileId !== stored.id
+      ? "工作台存在同名旧草稿。确认关联后才会同步设置，原台词和录音会保留。"
+      : "已在工作台 · 保存会同步配音设置，保留现有台词和录音。")
+      : "加入工作台后即可编辑台词。";
     get("role-avatar").textContent = initial(name.value);
-    get("role-apply").textContent = editing ? "应用到工作台 →" : "加入工作台 →";
+    updateApplyLabel();
     get("profile-delete").hidden = !stored;
     get("profile-save").textContent = stored ? "保存更改" : "保存角色";
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -160,39 +155,43 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
   }
 
   async function choose(entry, force = false) {
-    if (busy || (!force && dirty && !confirm("切换后会放弃当前未应用的编辑，继续吗？"))) return;
+    if (busy || (!force && !mayLeave())) return;
     if (entry?.filename) {
       const audio = await perform(() => referenceFile(entry));
-      if (!audio) return;
+      if (!audio) {
+        await choose(null, true);
+        message("无法读取「" + entry.name + "」的专用参考音频。原角色未修改，请检查文件后重试。", true);
+        return;
+      }
       entry.file = audio;
     }
     editor.reset();
     selected = entry;
-    stored = profiles.includes(entry) ? entry : null;
-    editing = roles.includes(entry) ? entry : roles.find(role => entry && sameName(role.name, entry.name));
-    const profile = presets.includes(entry) ? {name: entry.name, preset: entry.name} : entry || {};
+    stored = profiles.includes(entry) ? entry : profiles.find(item => item.id === entry?.profileId) || null;
+    editing = roles.includes(entry) ? entry : linkedDraft(roles, stored);
+    const profile = entry || {};
     name.value = profile.name || "";
     engine.value = profile.engine || "scene_dubbing";
     mode.value = profile.mode || "assisted";
-    preset.value = profile.preset || "";
-    if (preset.selectedIndex < 0) preset.value = "";
+    const voice = resolveVoice(presets, profile);
+    selectReference(preset, voice?.name || profile.preset, profile.options?.voiceId);
     file = profile.file;
     options = {...profile.options};
-    v2.value = options.v2Preset || "";
-    if (v2.selectedIndex < 0) v2.value = "";
+    selectReference(v2, options.v2Preset);
     for (const [key, field] of Object.entries(fields)) field.value = options[key] || "";
-    source.value = editing?.text || "";
-    get("role-use-current").disabled = !form.elements.texts.value.trim();
+    status.textContent = stored && entry === stored ? "已保存" : editing ? "工作台设置" : "新角色";
     dirty = false;
     message();
     describe();
-    if (profile.preset && !preset.value) message("音色预设已不可用，请重新选择音色。", true);
+    if (profile.preset && !voice) message("音色预设已不可用，请重新选择音色。", true);
+    else if (roles.includes(entry) && stored) message("正在编辑工作台设置，点击左侧角色可查看本地默认值。");
     renderList();
   }
 
   async function open(role = null, browse = false) {
     if (busy || get("submit-button").disabled || form.inert) return notify("请等待工作台准备完成");
     save();
+    const source = document.querySelector("[data-view-panel]:not([hidden])");
     try {
       profiles = await localRequest("characters");
       const old = await roleStorage.load().catch(() => null);
@@ -201,11 +200,15 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     } catch {
       profiles = [];
       get("profile-save").disabled = true;
+      legacy = [];
       notify("无法读取角色，仍可在工作台使用角色");
     }
+    if (source?.hidden) return;
     search.value = "";
     showView("roles");
-    await choose(role || (browse && (profiles[0] || legacy[0])) || null, true);
+    const current = rows().find(row => row.entry === selected || (stored && row.stored?.id === stored.id));
+    await choose(role || (browse && (current || rows()[0])?.entry) || null, true);
+    if (get("profile-save").disabled) message("无法读取本地角色，保存已暂停。请重新打开此页重试。", true);
   }
 
   async function perform(action) {
@@ -225,40 +228,25 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
   function voiceSaved(voice, updated) {
     if (cloneModes.includes(engine.value)) {
       preset.value = voice.name;
-      if (!name.value.trim()) name.value = voice.name;
-      if (!updated) dirty = true;
+      if (!updated) changed();
       describe();
     }
     renderList();
     message("音色预设「" + voice.name + "」已保存到本机。");
   }
-  get("voice-new").onclick = () => openVoice({}, voiceSaved);
+  get("role-voices-link").onclick = () => openVoice({}, voiceSaved);
   get("profile-voice-save").onclick = () => {
     preview.pause();
     openVoice({file, title: name.value, text: fields.ref_text.value}, voiceSaved);
   };
-  get("profile-voice-edit").onclick = () => {
-    get("preset-audio").pause();
-    openVoice({preset: presets.find(item => item.name === preset.value)}, voiceSaved);
-  };
-  document.querySelector(".mast").addEventListener("click", event => {
-    if (get("roles-view").hidden || !event.target.closest("nav button:not(#roles-nav)")) return;
-    if (busy || (dirty && !confirm("离开将放弃暂未保存或应用的内容，继续吗？"))) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  }, true);
   get("role-back").onclick = () => get("studio-nav").click();
   get("role-new").onclick = () => { choose(null); name.focus(); };
   search.oninput = renderList;
-  editor.oninput = () => { dirty = true; message(); };
+  editor.oninput = changed;
   name.oninput = () => { get("role-avatar").textContent = initial(name.value); };
   for (const radio of editor.querySelectorAll('[name="engine"]')) radio.onchange = describe;
   mode.onchange = describe;
-  preset.onchange = () => {
-    if (!name.value.trim()) name.value = preset.value;
-    describe();
-  };
+  preset.onchange = describe;
   v2.onchange = () => {
     const config = JSON.parse(v2.selectedOptions[0].dataset.config || "{}");
     for (const key of ["ref_audio_path", "sovits_weights", "gpt_weights", "prompt_lang", "text_lang"]) {
@@ -281,14 +269,13 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     if (!stored || !confirm("删除本地角色「" + stored.name + "」及其专用参考音频？共享音色预设和已生成音频会保留。")) return;
     if (await perform(() => localRequest("characters/" + stored.id, {method:"DELETE"}))) {
       profiles = profiles.filter(item => item !== stored);
+      if (editing?.profileId === stored.id) {
+        delete editing.profileId;
+        form.dispatchEvent(new Event("change", {bubbles:true}));
+      }
       choose(null, true);
     }
   };
-  get("role-use-current").onclick = () => {
-    source.value = form.elements.texts.value;
-    source.dispatchEvent(new Event("input", {bubbles:true}));
-  };
-
   editor.onsubmit = async event => {
     event.preventDefault();
     if (busy) return;
@@ -301,31 +288,46 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     };
     for (const [key, field] of Object.entries(fields)) profile.options[key] = field.value;
     if (!profile.name) return message("请填写角色名。", true);
-    if (event.submitter === get("profile-save")) {
-      const previous = profiles.find(item => sameName(item.name, profile.name));
-      if (previous && !stored && !confirm("更新已保存的「" + previous.name + "」？")) return;
-      if (previous && stored && previous !== stored) return message("已有同名角色，请修改名称。", true);
-      const updated = await perform(() => saveCharacter(profile, (stored || previous)?.id));
+    profile.options.voiceId = voice ? selectedVoiceId(presets, preset) : "";
+    const goToStudio = event.submitter === get("role-apply");
+    const saving = !goToStudio || (dirty && stored);
+    if (id !== "gpt_sovits_v2") profile.options.v2Preset = "";
+    const collision = profiles.find(item => sameName(item.name, profile.name) && item !== stored);
+    const draft = editing || roles.find(role => sameName(role.name, profile.name));
+    if (roles.some(role => role !== draft && sameName(role.name, profile.name))) {
+      return message("工作台已有同名角色，请修改名称。", true);
+    }
+    if (collision && (stored || !editing || !sameName(editing.name, collision.name))) {
+      return message("已有同名本地角色，请从列表选择该角色或修改名称。", true);
+    }
+    const local = stored || collision;
+    if (draft && local && draft.profileId !== local.id) {
+      if (draft.profileId) return message("工作台的同名角色已关联其他记录，请先改名。", true);
+      if (!confirm("关联同名工作台草稿「" + draft.name + "」并用当前设置同步？台词和录音将保留。")) return;
+    } else if (!editing && draft && !confirm("将当前设置应用到工作台的同名角色？")) return;
+    if (saving) {
+      if (get("profile-save").disabled) return;
+      if (local?.filename && !profile.file &&
+          !confirm("这次保存会移除角色专用的参考音频。若要保留，请先将它另存为音色预设。确定继续吗？")) return;
+      const updated = await perform(() => saveCharacter(profile, local?.id));
       if (!updated) return;
       profiles = [...profiles.filter(item => item.id !== updated.id), updated];
       legacy = legacy.filter(item => !sameName(item.name, updated.name));
       selected = stored = updated;
-      dirty = source.value !== (editing?.text || "");
+      file = profile.file;
+      editing = draft;
+      if (draft && !goToStudio) sync(draft, profile, updated.id);
+      dirty = false;
+      status.textContent = "已保存";
       describe();
       renderList();
-      message("角色已保存到本机。台词可随角色一起带入工作台。");
-      return;
+      message(draft ? "已保存并同步到工作台，台词和录音已保留。" : "已保存到本地角色库。");
+      if (!goToStudio) return;
     }
-    const target = editing || roles.find(role => sameName(role.name, profile.name));
-    const text = source.value.trim() || (!editing && target?.text) || "";
-    const delivery = id === "scene_dubbing" ? mode.value : "auto";
-    const error = checkRole(profile.name, text, roles.filter(role => role !== target), delivery);
-    if (error) return message(error, true);
-    if (target && !editing && !confirm("将设置应用到工作台的「" + target.name + "」？")) return;
     showView("studio");
-    apply(target, {...profile, text});
+    apply(draft, {...profile, profileId: local?.id});
     dirty = false;
-    notify("已应用 " + profile.name + " · " + modeMeta[id].title);
+    notify("已应用 " + profile.name + " · 台词请在工作台编辑");
   };
   return { open, setPresets };
 }

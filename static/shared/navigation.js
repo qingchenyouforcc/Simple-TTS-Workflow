@@ -44,7 +44,7 @@ export function showView(view) {
   }
 
   for (const audio of document.querySelectorAll("audio")) audio.pause();
-  for (const [name, button] of Object.entries({studio: studioNav, roles: document.querySelector("#roles-nav"), results: resultsNav, library: libraryNav})) {
+  for (const [name, button] of Object.entries({studio: studioNav, roles: document.querySelector("#roles-nav"), voices: document.querySelector("#voices-nav"), results: resultsNav, library: libraryNav})) {
     if (name === view) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }

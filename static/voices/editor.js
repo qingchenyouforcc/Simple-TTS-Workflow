@@ -1,21 +1,20 @@
-import { localRequest } from "./local.js";
+import { localRequest } from "../script/local.js";
 
-export function bindVoiceEditor(onSaved) {
-  const dialog = document.querySelector("#voice-dialog");
-  const form = dialog.querySelector("form");
+export function bindVoiceEditor(onSaved, form = document.querySelector("#voice-form")) {
+  const dialog = form.closest("dialog");
   const { audio, name, ref_text: transcript } = form.elements;
   const preview = form.querySelector("audio");
   const error = form.querySelector("[role=alert]");
-  const copy = form.querySelector("#voice-copy");
+  const copy = form.querySelector("[data-copy]");
   const submit = form.querySelector("[type=submit]");
   let original, editing, afterSave, url;
 
   function describe() {
-    form.querySelector("#voice-title").textContent = editing ? "编辑音色预设" : original ? "另存为音色预设" : "新建音色预设";
-    form.querySelector("#voice-help").textContent = editing
+    form.querySelector("[data-title]").textContent = editing ? "编辑音色预设" : original ? "另存为音色预设" : "新建音色预设";
+    form.querySelector("[data-help]").textContent = editing
       ? "保存后，所有使用这个音色的角色下次生成时都会使用新设置。已有成品不变。"
       : "音色独立保存在本机，可供多个角色使用。";
-    form.querySelector("#voice-file-label").textContent = original
+    form.querySelector("[data-file-label]").textContent = original
       ? "替换参考音频（留空沿用原音频）" : "参考音频";
     submit.textContent = editing ? "保存修改" : "保存音色预设";
     copy.hidden = !editing;
@@ -25,6 +24,7 @@ export function bindVoiceEditor(onSaved) {
   }
 
   function sample() {
+    form.querySelector("[data-audio-name]").textContent = audio.files[0]?.name || original?.audio_filename || "WAV、MP3、FLAC、M4A、OGG";
     preview.pause();
     if (url) URL.revokeObjectURL(url);
     url = audio.files.length ? URL.createObjectURL(audio.files[0]) : null;
@@ -33,20 +33,23 @@ export function bindVoiceEditor(onSaved) {
     else preview.removeAttribute("src");
   }
 
-  form.querySelector("[type=button]").onclick = () => dialog.close();
+  const cancel = form.querySelector("[type=button]");
+  if (dialog) cancel.onclick = () => dialog.close();
+  else cancel.hidden = true;
   copy.onclick = () => {
     editing = false;
     describe();
+    form.dispatchEvent(new Event("input"));
     name.value = "";
     name.focus();
   };
   audio.onchange = sample;
-  dialog.onclose = () => {
+  if (dialog) dialog.onclose = () => {
     form.reset();
     original = afterSave = null;
     sample();
   };
-  dialog.oncancel = event => { if (form.inert) event.preventDefault(); };
+  if (dialog) dialog.oncancel = event => { if (form.inert) event.preventDefault(); };
   form.onsubmit = async event => {
     event.preventDefault();
     if (form.inert) return;
@@ -66,7 +69,7 @@ export function bindVoiceEditor(onSaved) {
         }
       }
       const voice = await localRequest("voice-presets", {method: editing ? "PUT" : "POST", body});
-      dialog.close();
+      dialog?.close();
       onSaved(voice);
       afterSave(voice, editing);
     } catch (exc) {
@@ -77,6 +80,7 @@ export function bindVoiceEditor(onSaved) {
   };
 
   return function open({preset, file, title, text} = {}, callback) {
+    form.reset();
     original = preset;
     editing = Boolean(preset);
     afterSave = callback;
@@ -89,6 +93,6 @@ export function bindVoiceEditor(onSaved) {
     }
     describe();
     sample();
-    dialog.showModal();
+    dialog?.showModal();
   };
 }

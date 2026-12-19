@@ -1,3 +1,5 @@
+import { resolveVoice, selectReference, selectedVoiceId } from "../voices/lookup.js";
+import { syncProfile } from "./identity.js";
 import { applyAssetPath } from "../studio/assets.js";
 import { scriptText } from "./roles.js";
 
@@ -46,17 +48,26 @@ export function bindRoleWorkspace({ form, restoreUpload, openVoice, registerVoic
   }
 
   byId("roles-nav").onclick = () => {
-    if (byId("roles-view").hidden) open(active || roles[0] || null, true);
+    if (byId("roles-view").hidden) open(null, true);
   };
 
   const profileOptions = {
     form, roles, notify, save, openVoice, registerVoice,
+    sync(draft, values, id) {
+      syncProfile(draft, values, id);
+      if (active === draft) showRole(draft);
+      else {
+        renderTabs();
+        form.dispatchEvent(new Event("change", {bubbles:true}));
+      }
+    },
     apply(editing, values) {
       if (editing) {
         if (editing !== active) select(editing);
         Object.assign(editing, values);
         showRole(editing);
       } else {
+        values.text = "";
         roles.push(values);
         select(values);
       }
@@ -66,6 +77,7 @@ export function bindRoleWorkspace({ form, restoreUpload, openVoice, registerVoic
   function snapshot() {
     const options = Object.fromEntries(optionNames.map(key => [key, form.elements[key].value]));
     options.v2Preset = v2.value;
+    options.voiceId = selectedVoiceId(presets, preset);
     return { text: target.value, preset: preset.value, file: audio.files[0], scroll: target.scrollTop, options };
   }
 
@@ -77,7 +89,7 @@ export function bindRoleWorkspace({ form, restoreUpload, openVoice, registerVoic
     restoring = true;
     try {
       form.elements.mode.value = entry.engine || (active ? "scene_dubbing" : form.elements.mode.value);
-      preset.value = entry.preset || "";
+      selectReference(preset, entry.preset, entry.options?.voiceId);
       restoreUpload(entry.file);
       target.dispatchEvent(new Event("draftchange"));
       target.value = entry.text;
@@ -88,8 +100,7 @@ export function bindRoleWorkspace({ form, restoreUpload, openVoice, registerVoic
           if (field.closest("[data-asset]")) applyAssetPath(field, value);
           else field.value = value;
         }
-        v2.value = entry.options.v2Preset || "";
-        if (v2.selectedIndex < 0) v2.value = "";
+        selectReference(v2, entry.options.v2Preset);
         form.elements.emotion_instruction.dispatchEvent(new Event("input"));
       }
       preset.dispatchEvent(new Event("change"));
@@ -112,6 +123,10 @@ export function bindRoleWorkspace({ form, restoreUpload, openVoice, registerVoic
   }
 
   function restoreDraft(draft) {
+    for (const entry of [draft.ordinary, ...draft.roles]) {
+      const voice = resolveVoice(presets, entry);
+      if (voice) entry.preset = voice.name;
+    }
     roles.push(...draft.roles);
     lastRole = roles.find(role => role.name === draft.lastRole) || roles[0];
     mode.value = draft.ordinary.mode;

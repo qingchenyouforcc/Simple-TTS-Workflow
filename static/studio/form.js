@@ -1,4 +1,6 @@
-import { bindVoiceEditor } from "../script/voice-editor.js";
+import { resolveVoice, selectReference } from "../voices/lookup.js";
+import { bindVoiceLibrary } from "../voices/library.js";
+import { bindVoiceEditor } from "../voices/editor.js";
 import { roleLines } from "../script/roles.js";
 import { bindRoleWorkspace } from "../script/workspace.js";
 import { applyAssetPath, bindAssetPickers, bindSovitsPresets } from "./assets.js";
@@ -84,6 +86,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
   const roles = bindRoleWorkspace({
     form, restoreUpload, openVoice, registerVoice, refresh: updateModeUI, notify: showToast, onRoleChange,
   });
+  bindVoiceLibrary({form, presets: () => voicePresets, registerVoice, notify: showToast});
   for (const card of modeCards) {
     card.addEventListener("click", () => {
       if (roles.current) {
@@ -204,7 +207,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
       label.hidden = !label.dataset.requiredLabel.split(" ").includes(mode);
     }
 
-    voicePresetSelect.disabled = !cloneModes.includes(mode) || voicePresets.length === 0;
+    voicePresetSelect.disabled = !cloneModes.includes(mode) || voicePresets.length === 0 && !voicePresetSelect.value;
     form.elements.ref_text.readOnly = Boolean(selectedPreset);
     updatePresetNote(selectedPreset);
 
@@ -245,11 +248,11 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
   }
 
   function updatePresetNote(selectedPreset) {
-    voicePresetSelect.closest("label").hidden = !voicePresets.length || !cloneModes.includes(modeInput.value);
+    voicePresetSelect.closest("label").hidden = (!voicePresets.length && !voicePresetSelect.value) || !cloneModes.includes(modeInput.value);
     if (selectedPreset) {
       voicePresetNote.textContent = "正在使用音色预设：" + selectedPreset.audio_filename;
     } else {
-      voicePresetNote.textContent = presetError;
+      voicePresetNote.textContent = voicePresetSelect.value ? "音色不可用，请重新选择或取消使用预设" : presetError;
     }
   }
 
@@ -464,13 +467,12 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
 
   function renderVoicePresetOptions() {
     const currentValue = voicePresetSelect.value;
+    const missingId = voicePresetSelect.selectedOptions[0]?.dataset.missing;
     voicePresetSelect.replaceChildren(new Option("不使用音色预设", ""));
     for (const preset of voicePresets) {
       voicePresetSelect.appendChild(new Option(preset.name, preset.name));
     }
-    if (voicePresets.some((preset) => preset.name === currentValue)) {
-      voicePresetSelect.value = currentValue;
-    }
+    selectReference(voicePresetSelect, currentValue, missingId);
   }
 
   function getSelectedVoicePreset() {
@@ -518,7 +520,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     picker.value = draft.v2Preset;
     if (picker.selectedIndex < 0) picker.value = "";
     const missing = [draft.ordinary, ...draft.roles].filter(entry =>
-      entry.preset && !voicePresets.some(preset => preset.name === entry.preset));
+      entry.preset && !resolveVoice(voicePresets, entry));
     roles.restoreDraft(draft);
     form.elements.emotion_instruction.dispatchEvent(new Event("input"));
     if (missing.length) showToast("部分音色预设不可用，请检查音色后再生成");

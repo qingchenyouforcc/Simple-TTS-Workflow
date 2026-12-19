@@ -1,8 +1,8 @@
-#roles-view { max-width: 1430px; margin: auto; padding: 4px 0 24px; --rail: clamp(240px,22vw,304px) }
-.cast-heading, .cast-toolbar, #role-source-field > div, #profile-reference {
+#roles-view, #voices-view { max-width: 1430px; margin: auto; padding: 4px 0 24px; --rail: clamp(240px,22vw,304px) }
+.cast-heading, .cast-toolbar, #profile-reference {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
 }
-.cast-heading, #role-source-field > div { justify-content: space-between }
+.cast-heading { justify-content: space-between }
 .cast-heading { margin-bottom: 18px }
 .cast-grid { display: grid; grid-template-columns: var(--rail) minmax(0,1fr); gap: var(--gap); align-items: start }
 .cast-rail, #role-form { border: 1px solid var(--border); background: var(--surface); border-radius: 16px; min-width: 0 }
@@ -24,12 +24,12 @@
 .cast-toolbar { padding-bottom: 20px; border-bottom: 1px solid var(--border) }
 .cast-toolbar label { flex: 1; min-width: 150px; margin-right: auto; color: var(--text-faint); font-size: 12px }
 #role-name { border: none; border-radius: 4px; font-size: 21px; font-weight: 650; padding: 0 2px; min-height: 30px }
-#role-apply { width: auto; padding: 0 18px; font-size: 14px; min-height: 42px }
+#role-apply, #profile-save { width: auto; padding: 0 18px; font-size: 14px; min-height: 42px }
 #profile-delete { color: var(--danger); font-size: 13px; padding: 8px }
 #role-feedback { margin: 14px 0 0; padding: 9px 12px; font-size: 13px; color: var(--primary); background: var(--primary-soft); border-radius: 8px }
 #role-feedback.failure { color: var(--danger); background: var(--danger-soft) }
 .engine-picker { margin: 20px 0 0; border: none; padding: 0; min-width: 0 }
-.engine-picker legend, #role-source-field label { font-weight: 650; font-size: 15px; padding: 0 }
+.engine-picker legend { font-weight: 650; font-size: 15px; padding: 0 }
 #role-engine { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin: 12px 0 }
 .engine-card { position: relative; display: flex; gap: 10px; align-items: center; padding: 15px 12px; min-height: 80px; border-radius: 11px; border: 1px solid var(--border); font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s }
 .engine-card .icon { flex: none; color: var(--text-faint) }
@@ -45,9 +45,6 @@
 .cast-fields select, #role-form textarea { margin-top: 7px; background: var(--surface-soft); font-weight: 400 }
 #profile-reference { font-size: 13px; grid-column: 1/-1 }
 #role-preview { max-width: 100%; height: 36px }
-#role-source-field { border-top: 1px solid var(--border); margin-top: 22px; padding-top: 17px }
-#role-use-current { color: var(--primary); font-size: 13px; padding: 4px 8px }
-#role-source { min-height: 112px; line-height: 1.65 }
 @media (max-width: 1150px) {
   .mast nav { gap: 10px }
   #role-engine { grid-template-columns: repeat(2,minmax(0,1fr)) }
@@ -79,17 +76,9 @@
 
 .cast-add { display: flex; gap: 6px; margin-bottom: 10px }
 .cast-add button, #role-new { flex: 1; margin: 0; font-size: 13px; padding: 10px 3px; background: var(--primary-soft); color: var(--primary); font-weight: 600 }
-.cast-add #voice-new { background: var(--surface-soft); color: var(--text) }
 #voice-sample { grid-column: 1/-1; display: flex; align-items: center; gap: 16px; flex-wrap: wrap }
 #preset-transcript { flex: 1; min-width: 175px; max-height: 74px; overflow: auto; color: var(--text-soft); font-size: 13px }
 #preset-audio, #voice-form audio { height: 36px; max-width: 100% }
-#voice-dialog { background: var(--surface); color: var(--text); width: min(92vw,480px); border: 1px solid var(--border); padding: 24px; border-radius: 17px }
-#voice-dialog::backdrop { background: #060809bb; backdrop-filter: blur(5px) }
-#voice-form label, #voice-form input, #voice-form textarea, #voice-form p, #voice-form audio { display: block; margin-top: 10px; width: 100% }
-#voice-form p { color: var(--text-faint); font-size: 13px }
-#voice-form [role=alert] { color: var(--danger) }
-#voice-form footer { display: flex; gap: 12px; justify-content: end; margin-top: 18px }
-#voice-form .primary-button { width: auto; min-height: 40px; padding: 0 14px; font-size: 14px }
 @media(max-width:800px) { .cast-add, #role-search { grid-column: 1/-1; margin: 0 } }
 
 #role-name { color: var(--text); padding-left: 5px; border-bottom: 1px solid var(--border) }
@@ -98,15 +87,13 @@
 #role-form .cast-toolbar { position: sticky; top: 0; background: var(--surface); z-index: 1; padding-top: 10px; margin-top: -10px }
 @media(max-width: 800px) { #role-form .cast-toolbar { position: static } }
 
-#studio-voice, #profile-voice-save, #profile-voice-edit {
+#studio-voice, #profile-voice-save {
   font-size: 13px; padding: 6px 10px; color: var(--primary); background: var(--primary-soft);
 }
 #voice-form footer { flex-wrap: wrap; gap: 8px }
 #voice-form input[readonly] { color: var(--text-faint); background: var(--surface-soft) }
 #voice-form p { overflow-wrap: anywhere }
 
-.voice-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center }
-#role-list .voice-entry button:last-child { padding: 8px; font-size: 13px; color: var(--primary) }
 
 .cast-package-actions, #package-dialog footer { display: flex; flex-wrap: wrap; gap: 8px }
 #package-dialog { width: min(92vw, 520px); padding: 24px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px }
@@ -123,3 +110,28 @@
 #package-dialog footer { justify-content: flex-end; margin-top: 18px }
 #package-dialog #package-error { color: var(--danger) }
 #package-dialog .primary-button { width: auto; min-height: 40px; font-size: 14px; padding: 0 16px }
+
+#role-state { font-size: 12px; color: var(--primary) }
+#role-voices-link { justify-self: start; color: var(--primary); min-height: 42px }
+#voice-sample, .role-draft { padding: 15px; background: var(--surface-soft); border-radius: 12px }
+.role-draft { margin-top: 20px; color: var(--text-soft); font-size: 13px }
+#sample-name { color: var(--primary); overflow-wrap: anywhere }
+#role-list button[aria-pressed=true] { background: var(--primary-soft) }
+.cast-heading .workspace-description { font-size: 13px }
+#role-form .cast-toolbar { flex-wrap: wrap }
+#role-form .cast-fields:has(#role-analysis:not([hidden])) { grid-template-columns: 1fr 1fr auto }
+@media(max-width: 1100px) {
+  #role-form .cast-fields:has(#role-analysis:not([hidden])) { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .mast nav { gap: 3px }
+}
+@media(max-width: 800px) {
+  #role-form .cast-fields:has(#role-analysis:not([hidden])) { grid-template-columns: minmax(0,1fr) }
+  #role-state { margin-right: auto }
+  .cast-heading { gap: 10px }
+  .cast-package-actions button { padding: 0 8px; font-size: 12px }
+}
+@media(max-width: 680px) {
+  .mast nav { overflow-x: auto; justify-content: space-between; scrollbar-width: thin }
+  .mast nav button { white-space: nowrap; font-size: 12px; padding-inline: 3px }
+  .mast #results-count { padding-inline: 4px }
+}

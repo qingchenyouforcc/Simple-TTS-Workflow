@@ -1,0 +1,37 @@
+#voice-dialog { background: var(--surface); color: var(--text); width: min(92vw,480px); border: 1px solid var(--border); padding: 24px; border-radius: 17px }
+#voice-dialog::backdrop { background: #060809bb; backdrop-filter: blur(5px) }
+.voice-editor label, .voice-editor input, .voice-editor textarea, .voice-editor p, .voice-editor audio { display: block; margin-top: 10px; width: 100% }
+.voice-editor p { color: var(--text-faint); font-size: 13px }
+.voice-editor [role=alert] { color: var(--danger) }
+.voice-editor footer { display: flex; gap: 12px; justify-content: end; margin-top: 18px }
+.voice-editor .primary-button { width: auto; min-height: 40px; padding: 0 14px; font-size: 14px }
+
+#voices-view { max-width: 1210px; --rail: clamp(260px,25vw,320px) }
+#voice-search, #voice-new { width: 100%; border-radius: 9px; padding: 10px 12px; margin-bottom: 12px }
+#voice-new { background: var(--primary-soft); color: var(--primary); font-weight: 600 }
+#voice-search { background: var(--bg); border: 1px solid var(--border); font-size: 13px }
+#voice-list { color: var(--text-faint); font-size: 13px; overflow: auto; max-height: max(250px,calc(100dvh - 342px)) }
+#voice-list button { display: flex; justify-content: start; text-align: left; width: 100%; gap: 14px; padding: 12px; margin-bottom: 4px; color: var(--text); font-size: 15px; font-weight: 600 }
+#voice-list button[aria-pressed=true] { background: var(--primary-soft); box-shadow: inset 3px 0 var(--primary) }
+#voice-list b { color: var(--primary); padding: 12px 6px; min-width: 42px; background: var(--bg); text-align: center; font: 11px Consolas,monospace; border-radius: 9px }
+#voice-list span, #voice-list small { display:block; min-width:0; white-space: nowrap; overflow:hidden; text-overflow:ellipsis }
+#voice-list small { color:var(--text-faint); font-weight:400; font-size:12px; margin-top:3px }
+.voice-detail { padding: clamp(16px,2.5vw,32px); overflow-wrap:anywhere }
+.voice-detail h2 { font-size: 21px }
+.voice-detail label { margin-top: 20px; font-size: 14px; font-weight:600 }
+.voice-detail input, .voice-detail textarea { font-weight:400; background:var(--surface-soft) }
+.voice-detail textarea { min-height:110px; line-height:1.7 }
+.voice-file { display:flex; align-items:center; gap:12px; position:relative; margin-top:10px; padding:12px; border:1px dashed var(--border); border-radius:10px; font-size:13px; color:var(--text-soft); font-weight:400 }
+.voice-file:hover, .voice-file:focus-within { border-color:var(--primary) }
+.voice-file b { flex:none; border-radius:8px; background:var(--primary-soft); color:var(--primary); padding:8px 14px }
+.voice-file span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.voice-file input[type=file] { position:absolute; inset:0; margin:0; opacity:0; height:100%; cursor:pointer }
+#voice-state { align-self:center; margin-right:auto; color:var(--text-faint); font-size:12px }
+.voice-detail audio { height:42px }
+.voice-editor footer { flex-wrap:wrap }
+#voice-links { margin-top:24px; border-top:1px solid var(--border); padding-top:18px; color:var(--text-soft); font-size:13px }
+@media(max-width:800px) {
+  #voice-list { grid-column:1/-1; max-height:150px }
+  #voices-view .cast-rail { grid-template-columns: 135px minmax(0,1fr) }
+  #voice-search, #voice-new { margin:0; font-size:12px; padding:9px }
+}

@@ -1,0 +1,18 @@
+{% from "studio/voice.html" import voice_form %}
+<section id="voices-view" data-view-panel="voices" class="app-view" aria-label="音色预设" hidden>
+  <header class="cast-heading">
+    <div><h1>音色预设</h1><p class="workspace-description">管理参考音频和逐字稿，同一个音色可以供多个角色使用。</p></div>
+    <button id="voices-back" class="secondary-button">← 返回工作台</button>
+  </header>
+  <div class="cast-grid">
+    <aside class="cast-rail">
+      <button id="voice-new">＋ 新建音色预设</button>
+      <input id="voice-search" type="search" aria-label="搜索音色" placeholder="搜索音色或文件名">
+      <div id="voice-list"></div>
+    </aside>
+    <article class="panel voice-detail">
+      {{ voice_form("preset") }}
+      <div id="voice-links"></div>
+    </article>
+  </div>
+</section>
