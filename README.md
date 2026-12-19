@@ -10,6 +10,12 @@
 
 ## 快速启动
 
+**[下载 Windows x64 便携版 v1.0.0](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.0.0/SimpleTTS-1.0.0-windows-x64.zip)** · [发布说明](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/tag/v1.0.0)
+
+完整解压到可写的短路径，双击「一键启动.bat」即可打开工作台。便携版内置 Python 和 uv。首次生成需要联网下载数 GB 的推理依赖及对应模型，请保持启动窗口开启。推荐 NVIDIA 显卡、支持 CUDA 13 的驱动和 Vulkan 环境。
+
+### 从源码运行
+
 项目使用 **Python 3.12** 和 [uv](https://docs.astral.sh/uv/)。默认依赖面向 Windows、NVIDIA GPU 和 Vulkan，锁文件使用 PyTorch CUDA 13.0 与 llama.cpp Vulkan 构建。其他平台或驱动环境可能需要调整 [依赖源](pyproject.toml)。
 
 **Windows** 用户安装 uv 后，双击项目根目录的 **[一键启动.bat](一键启动.bat)**。首次运行会准备环境，服务就绪后自动打开浏览器。使用期间保留终端窗口，按 `Ctrl+C` 停止服务。

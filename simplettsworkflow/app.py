@@ -22,6 +22,7 @@ from .outputs.routes import output_router
 from .generation.progress import lookup, report, tracking
 from .generation.candidates import CandidateStore
 from .presets import sovits as sovits_presets
+from .desktop.runtime import prepare_engines
 from .desktop.folder_picker import ASSET_TYPES, choose_asset, choose_folder, folder_files
 from .engines.gpt_sovits import LANGUAGES as GPT_SOVITS_LANGUAGES, local_file
 
@@ -42,7 +43,7 @@ from .presets.voice import VoicePreset, find_voice_preset, load_voice_presets
 
 configure_application_logging()
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Simple Qwen3-TTS Workflow")
+app = FastAPI(title="Simple TTS Workflow", version="1.0.0")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 service = QwenTTSService()
 SOVITS_PRESET_DIR = BASE_DIR / ".local-state" / "gpt-sovits-v2-presets"
@@ -195,6 +196,7 @@ _inference_lock = Lock()
 
 def _run_job(job, batch):
     with _inference_lock:
+        prepare_engines()
         report("准备模型")
         result = job.run(service)
         if batch is not None:

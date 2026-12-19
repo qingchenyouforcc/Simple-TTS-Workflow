@@ -1,7 +1,7 @@
 [project]
 name = "simplettsworkflow"
-version = "0.1.0"
-description = "A small FastAPI workflow for Qwen3-TTS voice cloning."
+version = "1.0.0"
+description = "Local multi-role dubbing studio for VoxCPM2, Qwen3-TTS and GPT-SoVITS V2."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [

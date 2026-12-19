@@ -4,7 +4,10 @@ setlocal
 title Simple TTS Studio
 pushd "%~dp0" || goto failed
 echo 正在启动 Simple TTS Studio，请保留此窗口。按 Ctrl+C 停止服务。
-if exist ".venv\Scripts\python.exe" (
+if exist "runtime\python.exe" (
+    echo 首次生成会自动联网准备推理依赖及模型，请耐心等待。
+    "runtime\python.exe" -E -s -X utf8 main.py --open-browser
+) else if exist ".venv\Scripts\python.exe" (
     ".venv\Scripts\python.exe" -X utf8 main.py --open-browser
 ) else (
     where.exe uv >nul 2>&1
