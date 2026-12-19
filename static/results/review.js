@@ -10,7 +10,12 @@ export function showReview(card, group) {
   box.replaceChildren();
   if (report) {
     const score = report.score == null ? "" : " · 匹配 " + report.score + "%";
-    box.append(node("summary", [labels[report.status] + score, ...report.issues].join(" · "), report.status));
+    const acoustic = report.score == null && ["语气词", "笑声"].includes(report.category);
+    const label = acoustic && report.status === "pass" ? "声学检查通过" : labels[report.status];
+    box.append(node("summary", [label + score, report.category, ...report.issues].filter(Boolean).join(" · "), report.status));
+    if (report.voiced_seconds != null) {
+      box.append(node("p", "有效发声约 " + report.voiced_seconds + " 秒 · 总时长 " + report.seconds + " 秒"));
+    }
     if (report.transcript) box.append(node("p", "识别文本 · " + report.transcript));
   }
   box.hidden = !report;

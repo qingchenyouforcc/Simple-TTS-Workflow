@@ -1,15 +1,14 @@
 """Read-only CPU checks for generated WAV candidates."""
-from difflib import SequenceMatcher
 from functools import cache
 import logging
 import re
 from threading import Lock
-import unicodedata
 
 import numpy as np
 import soundfile as sf
 
-from ..engines.interjections import spoken
+from ..engines.interjections import elongation
+from .review_text import analyze, compare
 from ..settings import BASE_DIR
 
 _lock = Lock()
@@ -46,31 +45,31 @@ def transcribe(samples, rate):
     return " ".join(parts).strip()
 
 
-def normalized(text):
-    import cn2an
-    text = spoken(unicodedata.normalize("NFKC", text)).casefold()
-    text = re.sub(r"(?<![a-z])(oh|ah|uh|hmm|mm)(?![a-z])",
-                  lambda m: {"oh": "哦", "ah": "啊", "uh": "呃"}.get(m[0], "嗯"), text)
-    text = cn2an.transform(text, "cn2an")
-    return "".join(c for c in text if c.isalnum()).translate(str.maketrans("噢喔她它", "哦哦他他"))
+def repeated_audio(samples, rate):
+    """Find a copied, varying waveform within a short loop, ignoring steady vowels."""
+    step = 5 * max(1, rate // 50)
+    for start in range(0, len(samples) - 6 * step, 2 * step):
+        clip = samples[start:start + 3 * step]
+        peaks = np.max(np.abs(clip.reshape(15, -1)), axis=1)
+        if peaks.max() < 0.02 or peaks.std() < peaks.mean() * 0.15:
+            continue
+        window = samples[start + 3 * step:start + 43 * step]
+        offset = window.tobytes().find(clip.tobytes())
+        if offset >= 0 and offset % samples.itemsize == 0:
+            return (start + 3 * step + offset // samples.itemsize) / rate
+    return None
 
 
-def compare(text, transcript):
-    target, heard = normalized(text), normalized(transcript)
-    if not target or re.fullmatch("[哦啊呃嗯呀哇唉哎哈]+", target):
-        return None, ["语气词，请试听确认音色和拖音"]
-    if not heard:
-        return 0, ["未识别到台词"]
-    diff = SequenceMatcher(None, target, heard, autojunk=False)
-    issues = []
-    for kind, i, j, k, l in diff.get_opcodes():
-        if kind == "delete":
-            issues.append(f"疑似漏读「{target[i:j]}」")
-        elif kind == "insert":
-            issues.append(f"疑似多读「{heard[k:l]}」")
-        elif kind == "replace":
-            issues.append(f"「{target[i:j]}」识别为「{heard[k:l]}」")
-    return round(100 * diff.ratio()), issues[:4]
+def abrupt_end(samples, rate):
+    # Require sustained energy up to the boundary, not just a final click.
+    width = max(1, rate // 100)
+    tail = samples[-4 * width:]
+    if len(tail) < 4 * width:
+        return False
+    energy = np.sqrt(np.mean(tail.reshape(4, width) ** 2, axis=1))
+    return bool(energy.std() > energy.mean() * 0.05
+                and energy[-1] > max(0.025, energy.max() * 0.55)
+                and min(energy) > 0.01 and abs(samples[-1]) > 0.025)
 
 
 def review(path, text):
@@ -104,12 +103,34 @@ def review(path, text):
             return dict(status="error", issues=["音频不足 0.15 秒"])
         try:
             transcript = transcribe(samples, rate)
-            score, differences = compare(text, transcript)
         except Exception:
             logging.getLogger(__name__).exception("Local audio review failed")
             return dict(status="unavailable", issues=issues + ["识别失败，请检查本地模型或网络后重试"])
-        if score is not None and len(re.findall(r"[一-龥]", text)) > 9 * duration:
+        try:
+            result = analyze(text, transcript)
+        except (ValueError, OSError):
+            logging.getLogger(__name__).exception("Text comparison failed")
+            return dict(status="unavailable", transcript=transcript,
+                        issues=issues + ["文本比对失败，请检查 review-dictionary.json 的格式及重复读法"])
+        voiced = min(duration, active.size * step / rate)
+        if voiced < 0.12:
+            issues.append("有效发声过短")
+        elif result.category == "语气词" and elongation(text) > 1 and voiced < 0.3:
+            issues.append("拖音偏短")
+        if result.category in ("语气词", "笑声") and active.size and np.diff(active).max(initial=0) > 31:
+            issues.append("发声中间停顿超过 0.6 秒")
+        if result.score is not None and len(re.findall(r"[一-龥]", text)) > 9 * duration:
             issues.append("中文语速偏快或音频过短")
-        issues.extend(differences)
-        status = "error" if score is not None and score < 60 else "check" if issues else "pass"
-        return dict(status=status, issues=issues, transcript=transcript, score=score, seconds=round(duration, 2))
+        cut = abrupt_end(samples, rate)
+        if cut:
+            issues.append("结尾仍有明显声音，疑似截断")
+        elif result.tail_missing:
+            issues.append("句尾未识别完整，请检查是否截断")
+        loop = repeated_audio(samples, rate)
+        if loop is not None:
+            issues.append(f"{loop:.2f} 秒附近波形重复，请检查是否循环")
+        issues.extend(result.issues)
+        critical = result.critical or (cut and result.tail_missing)
+        status = "error" if critical else "check" if issues else "pass"
+        return dict(status=status, issues=issues, transcript=transcript, score=result.score,
+                    category=result.category, seconds=round(duration, 2), voiced_seconds=round(voiced, 2))
