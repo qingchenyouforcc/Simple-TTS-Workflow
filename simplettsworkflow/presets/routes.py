@@ -1,3 +1,4 @@
+import os
 import shutil
 import mimetypes
 from pathlib import Path
@@ -50,7 +51,8 @@ def profile_router(database: Path, voices: Path, check_local=None):
             raise
         return StreamingResponse(iter(lambda: output.read(1024 * 1024), b""), media_type="application/zip",
                                  background=BackgroundTask(output.close),
-                                 headers={"Content-Disposition": "attachment; filename=SimpleTTS.zip"})
+                                 headers={"Content-Disposition": "attachment; filename=SimpleTTS.zip",
+                                          "Content-Length": str(os.fstat(output.fileno()).st_size)})
 
     @router.post("/packages/import")
     def package_upload(request: Request, file: UploadFile = File(...), preview: bool = True):
