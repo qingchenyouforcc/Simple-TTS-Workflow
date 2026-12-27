@@ -2,11 +2,14 @@
 
 # Simple TTS Workflow
 
-一款在本机运行的多角色配音工作室。为每个角色选好音色和表演方式，一次生成整段对白。哪句不满意，就单独重录，再逐版试听挑选。
+一款在本机运行的多角色配音工作室。为每个角色选好音色和表演方式，一次生成整段对白。哪句不满意，就单独重录，再逐版试听挑选。也可以让 Agent 提交脚本，在浏览器里核对台词、跟踪进度和试听成品。
 
 **[下载 Windows x64 便携版 v1.1.0](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.1.0/SimpleTTS-1.1.0-windows-x64.zip)** · [发布说明](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/tag/v1.1.0) · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.1.0/SimpleTTS-1.1.0-windows-x64.zip.sha256)
 
-[快速启动](#快速启动) · [旧版升级](#旧版升级) · [多角色配音](#多角色配音) · [模式选择](#选择配音模式) · [试听与导出](#试听与导出) · [数据与备份](#数据与备份) · [从源码运行](#从源码运行)
+> [!TIP]
+> 要使用 **Agent 自动配音** 或在 **设置** 中导入导出 `.ttspack` 整合包，请[从 main 分支源码运行](#从源码运行)。上方的 v1.1.0 便携版可在「角色」页导出 ZIP 角色包，新版可以直接导入。
+
+[快速启动](#快速启动) · [旧版升级](#旧版升级) · [Agent 自动配音](#agent-自动配音) · [多角色配音](#多角色配音) · [模式选择](#选择配音模式) · [整合包迁移](#用整合包迁移角色和音色) · [试听与导出](#试听与导出) · [数据与备份](#数据与备份) · [从源码运行](#从源码运行)
 
 ## 快速启动
 
@@ -33,9 +36,29 @@ Windows x64 便携版已内置 Python 和 uv。在发布页选择 **SimpleTTS-1.
 
 ## Agent 自动配音
 
-运行当前源码后，打开顶部 **Agent** 页。Agent 可通过本机 JSON 接口查询角色、提交多角色台词、读取进度和下载音频。传入 `start: false` 可以先在页面核对台词，再点 **开始配音**。任务在后台执行，手动工作区草稿保持不变。
+在「角色」页保存至少一个可用角色，打开顶部 **Agent** 页。在同一台电脑的 PowerShell 中运行下面的示例，页面会自动显示一份**待确认草稿**。示例使用角色列表中的第一个角色，运行前请将端口改成工作台地址栏里的端口。
 
-[查看 7 个接口、Python 调用示例和任务状态说明](docs/agent-api.md)
+```powershell
+$api = 'http://127.0.0.1:8000/api/agent/v1'
+$headers = @{ 'X-Studio-Agent' = '1' }
+$catalog = Invoke-RestMethod "$api/catalog" -Headers $headers
+if (-not $catalog.characters) { throw '请先在角色页保存角色' }
+
+$body = @{
+    title = '海上电台试音'
+    start = $false
+    lines = @(
+        @{ character = $catalog.characters[0].id; text = '这里是灯塔，收到请回答。' }
+    )
+} | ConvertTo-Json -Depth 4
+Invoke-RestMethod "$api/jobs" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
+```
+
+核对台词后点击 **开始配音**。把 `start` 改为 `$true`，提交后就会直接排队。多角色对白按说话顺序写进 `lines`，每句可以指定一个角色、普通音色或 GPT-SoVITS V2 预设。
+
+任务在本机服务中执行，关闭浏览器后仍会继续，手动工作区的草稿保持不变。生成的音频可以逐句试听，也可以整批下载。
+
+[7 个接口与 Python 示例](docs/agent-api.md) · [本机交互文档](http://127.0.0.1:8000/docs#/Agent) · [OpenAPI 描述](http://127.0.0.1:8000/openapi.json)
 
 ## 多角色配音
 
@@ -95,6 +118,8 @@ keyword：急切、制止、重读
 
 ### 用整合包迁移角色和音色
 
+只迁移几个角色时，选中角色即可。要把台词、候选录音和成品也带走，请同时参照[数据与备份](#数据与备份)。
+
 1. 保存角色和预设，在右上角齿轮 **设置 → 角色与音色整合包 → 导出整合包** 打开清单。
 2. 逐项勾选，点击分类标题选择整类，或用 **全选** 迁移全部。角色引用的音色和 GPT-SoVITS V2 预设会自动勾选，共享预设只打包一次。
 3. 点击 **导出所选**，把下载的 `.ttspack` 文件复制到新机器。包内含参考音频、逐字稿和已保存的配音设置，分享前请确认有权分享这些声音。
@@ -112,6 +137,7 @@ keyword：急切、制止、重读
 | --- | --- | --- |
 | 配音工作台 | 改台词、听波形、调播放速度 | 当前角色或普通草稿 |
 | 生成结果 | 按角色筛选、搜索台词、比较候选 | 工作区内各组最近一次生成的结果 |
+| Agent | 核对脚本、启动或取消任务、逐句试听、整批下载 | 本次服务保留的最近 50 个 API 任务 |
 | 输出库 | 跨批次找文件、收藏、打包下载 | `output/` 中有元数据且音频仍存在的批次 |
 
 单句点击「重生成 ×3」会追加三个候选。点击版本即可试听并选中，情景配音重录会复用选中版本的情绪指令。右上角设置可以调整单句重录次数、字号、音量、播放速度和连续播放。
@@ -142,6 +168,7 @@ keyword：急切、制止、重读
 | V2 自定义预设 | `.local-state/gpt-sovits-v2-presets/`，外部权重和引用的本机素材需另外备份 |
 | 候选校验密钥 | `.local-state/candidate-key` |
 | 成品、候选及生成参数 | `output/` 下的 WAV 和 `metadata.json` |
+| Agent 任务队列和待确认草稿 | 服务内存，重启后清空。请另存脚本，已生成的录音仍可在输出库查看 |
 | 台词草稿、工作区上传、版本选择、偏好和收藏 | 当前浏览器的站点数据 |
 
 工作区自动保存，也可以按 `Ctrl+S` 手动保存。关闭页面前确认显示「已保存」。清除站点数据会丢失浏览器记录。迁移电脑前请导出台词，并备份 `role/`、`.local-state/` 和 `output/`。服务默认仅监听本机且没有用户认证，请勿直接暴露到公网。
@@ -155,6 +182,8 @@ keyword：急切、制止、重读
 - **换浏览器后找不到昨天的结果**　打开「输出库」查找磁盘批次。工作区的版本选择和草稿只在原浏览器、原站点地址下恢复。
 
 ## 从源码运行
+
+在 GitHub 上选择 `main` 分支，点击 **Code → Download ZIP**，解压后进入包含 `pyproject.toml` 的目录。若旧服务仍在运行，请先停止它。
 
 项目使用 **Python 3.12** 和 [uv](https://docs.astral.sh/uv/)。默认依赖面向 Windows、NVIDIA GPU 和 Vulkan，锁文件使用 PyTorch CUDA 13.0 与 llama.cpp Vulkan 构建。其他平台或驱动环境可能需要调整 [依赖源](pyproject.toml)。
 
