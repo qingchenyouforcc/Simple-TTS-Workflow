@@ -55,13 +55,13 @@ class Package(BaseModel):
     custom_weights_omitted: bool = False
 
 
-def require(condition, detail="文件内容不完整，请重新导出角色包。"):
+def require(condition, detail="文件内容不完整，请重新导出整合包。"):
     if not condition:
         raise HTTPException(400, detail)
 
 
 def validate(package):
-    require(package.format == "SimpleTTSWorkflow/1", "无法识别此版本的角色包，请更新工作台。")
+    require(package.format == "SimpleTTSWorkflow/1", "无法识别此版本的整合包，请更新工作台。")
     groups = (package.characters, package.voices, package.v2)
     require(0 < sum(map(len, groups)) <= 200, "每个包需包含 1 至 200 个角色和预设（含关联预设）。")
     for entries in groups:
@@ -88,11 +88,28 @@ def validate(package):
     return files
 
 
+def linked_voice(role, by_id):
+    return by_id.get(role["options"].get("voiceId"), role["preset"])
+
+
+def package_entries(database, voices, v2_root):
+    presets = load_voice_presets(voices)
+    by_id = {voice_id(v.config_path): v.name for v in presets}
+    return dict(
+        characters=[dict(id=r["id"], name=r["name"], voices=linked_voice(r, by_id),
+                         v2=r["options"].get("v2Preset", "") if r["engine"] == "gpt_sovits_v2" else "")
+                    for r in list_characters(database)],
+        voices=[dict(name=v.name) for v in presets],
+        v2=[dict(name=v["name"]) for v in sovits.list_presets(v2_root)],
+    )
+
+
 def export_package(database, voices, v2_root, selection, output):
     package = Package(format="SimpleTTSWorkflow/1", characters=[], voices=[], v2=[])
     names = dict.fromkeys(selection.voices)
     cross = dict.fromkeys(selection.v2)
     voice_map = {v.name: v for v in load_voice_presets(voices)}
+    by_id = {voice_id(v.config_path): v.name for v in voice_map.values()}
     v2_map = {v["name"]: v for v in sovits.list_presets(v2_root)}
     root = character_root(database)
     with ZipFile(output, "w") as archive:
@@ -114,6 +131,7 @@ def export_package(database, voices, v2_root, selection, output):
             require(row, "角色已不存在，请重新打开角色页。")
             saved, reference = row
             role = Profile.model_validate(Character.model_validate(saved).model_dump())
+            role.preset = linked_voice(saved, by_id)
             opts = role.options
             role.options = {k: v for k, v in opts.items() if k in OPTIONS and k != "v2Preset"}
             if role.engine == "gpt_sovits_v2":
@@ -163,7 +181,7 @@ def rename(entries, existing, limit):
 
 
 def import_package(database, voices, v2_root, upload: UploadFile, preview):
-    require(upload.size and upload.size <= LIMIT, "请选择 256 MB 以内的角色包。")
+    require(upload.size and upload.size <= LIMIT, "请选择 256 MB 以内的整合包。")
     try:
         with ZipFile(upload.file) as archive:
             infos = archive.infolist()
@@ -172,7 +190,7 @@ def import_package(database, voices, v2_root, upload: UploadFile, preview):
             for i in infos:
                 require(i.compress_type in (ZIP_STORED, ZIP_DEFLATED) and not i.flag_bits & 1)
                 require(0 < i.file_size <= (MB if i.filename == "manifest.json" else 64 * MB))
-            require("manifest.json" in archive.namelist(), "请选择从工作台导出的角色包，无需解压。")
+            require("manifest.json" in archive.namelist(), "请选择从工作台导出的整合包，无需解压。")
             package = Package.model_validate_json(archive.read("manifest.json"))
             require(validate(package) == set(archive.namelist()))
             roles = rename(package.characters, [r["name"] for r in list_characters(database)], 48)
@@ -182,9 +200,9 @@ def import_package(database, voices, v2_root, upload: UploadFile, preview):
                 return dict(characters=roles, voices=sounds, v2=cross, custom_weights_omitted=package.custom_weights_omitted)
             return install(character_root(database), voices, v2_root, archive, package, roles, sounds, cross)
     except (BadZipFile, ZlibError, EOFError, ValueError, KeyError, NotImplementedError) as exc:
-        raise HTTPException(400, "角色包损坏或格式不兼容，请重新导出。") from exc
+        raise HTTPException(400, "整合包损坏或格式不兼容，请重新导出。") from exc
     except OSError as exc:
-        raise HTTPException(409, "无法保存角色包，请检查磁盘空间和文件权限后重试。") from exc
+        raise HTTPException(409, "无法保存整合包，请检查磁盘空间和文件权限后重试。") from exc
 
 
 def install(root, voices, v2_root, archive, package, roles, sounds, cross):
@@ -215,10 +233,13 @@ def install(root, voices, v2_root, archive, package, roles, sounds, cross):
             created.append(Path(config["ref_audio_path"]).parent)
             configs[entry.name] = config
             result["v2"].append(config)
+        voice_ids = {v["name"]: v["voice_id"] for v in result["voices"]}
         for role in package.characters:
             profile = Character.model_validate(role.model_dump())
             profile.name = roles[role.name]
             profile.preset = sounds.get(role.preset, "")
+            if profile.preset:
+                profile.options["voiceId"] = voice_ids[profile.preset]
             if v2 := profile.options.get("v2Preset"):
                 profile.options.update(v2Preset=cross[v2], ref_audio_path=configs[v2]["ref_audio_path"])
                 for option in ("ref_text", "text_lang", "prompt_lang"):

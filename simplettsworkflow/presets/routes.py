@@ -11,7 +11,7 @@ from starlette.background import BackgroundTask
 
 from .characters import character_root, delete_character, list_characters, read_character, save_character
 from .records import read_record, write_record
-from .packages import Selection, export_package, import_package
+from .packages import Selection, export_package, import_package, package_entries
 from .voice import SUPPORTED_AUDIO_EXTENSIONS, find_voice_preset, load_voice_presets, voice_id
 
 
@@ -26,6 +26,13 @@ def profile_router(database: Path, voices: Path, check_local=None):
     router = APIRouter(prefix="/api")
     lock = Lock()
     v2_root = database.parent / "gpt-sovits-v2-presets"
+
+    @router.get("/packages/catalog")
+    def package_catalog(request: Request):
+        if check_local:
+            check_local(request)
+        with lock:
+            return package_entries(database, voices, v2_root)
 
     @router.post("/packages/export")
     def package_download(request: Request, selection: Selection):

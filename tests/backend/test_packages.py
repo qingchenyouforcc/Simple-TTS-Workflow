@@ -126,3 +126,20 @@ def test_corrupt_second_character_rolls_back_json_and_audio(tmp_path):
     assert upload(target, broken).status_code == 400
     assert not list((tmp_path / "target" / "profiles").iterdir())
     assert upload(target, blob).is_success
+
+def test_settings_catalog_and_relocated_voice_id(tmp_path):
+    api = client(tmp_path / "source")
+    voice = api.post("/api/voice-presets", data={"name": "新名称", "ref_text": "你好"},
+                     files={"audio": ("ref.wav", b"sample")}).json()
+    key = role(api, dict(name="旁白", engine="clone", preset="旧名称",
+                         options={"voiceId": voice["voice_id"]}))
+    assert api.get("/api/packages/catalog").json() == {
+        "characters": [{"id": key, "name": "旁白", "voices": "新名称", "v2": ""}],
+        "voices": [{"name": "新名称"}], "v2": [],
+    }
+    blob = download(api, characters=[key])
+    target = client(tmp_path / "target")
+    result = target.post("/api/packages/import?preview=false", files={"file": ("demo.ttspack", blob)}).json()
+    assert result["characters"][0]["preset"] == "新名称"
+    assert result["characters"][0]["options"]["voiceId"] == result["voices"][0]["voice_id"]
+    assert result["voices"][0]["voice_id"] != voice["voice_id"]
