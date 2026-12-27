@@ -17,6 +17,7 @@ from starlette.requests import Request
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from .agent.routes import agent_router
 from .outputs.paths import RoleOutput
 from .outputs.routes import output_router
 from .generation.progress import lookup, report, tracking
@@ -47,6 +48,7 @@ app = FastAPI(title="Simple TTS Workflow", version="1.1.0")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 service = QwenTTSService()
 SOVITS_PRESET_DIR = BASE_DIR / ".local-state" / "gpt-sovits-v2-presets"
+CHARACTER_DB = BASE_DIR / ".local-state" / "characters.sqlite3"
 candidate_store = CandidateStore(OUTPUT_DIR, BASE_DIR / ".local-state" / "candidate-key")
 
 
@@ -90,7 +92,8 @@ logger.info(
 @app.middleware("http")
 async def log_http_request(request: Request, call_next):
     started_at = time.perf_counter()
-    log = logger.debug if request.url.path.startswith(("/static/", "/outputs/", "/api/progress/")) else logger.info
+    polling = request.method == "GET" and request.url.path.startswith("/api/agent/v1/jobs")
+    log = logger.debug if polling or request.url.path.startswith(("/static/", "/outputs/", "/api/progress/")) else logger.info
     log("HTTP request started: method=%s path=%s", request.method, request.url.path)
     try:
         response = await call_next(request)
@@ -155,7 +158,7 @@ def _check_local_picker(request: Request):
         raise HTTPException(403, "请在运行工作台的本机打开文件夹选择器。")
 
 
-app.include_router(profile_router(BASE_DIR / ".local-state" / "characters.sqlite3", ROLE_DIR, _check_local_picker))
+app.include_router(profile_router(CHARACTER_DB, ROLE_DIR, _check_local_picker))
 app.include_router(output_router(OUTPUT_DIR, _check_local_picker))
 
 
@@ -360,6 +363,11 @@ def _serialize_audio(item) -> dict:
     if Path(item.path).resolve().is_relative_to(candidate_store.root):
         data["candidate_id"] = candidate_store.token(item.path)
     return data
+
+
+app.include_router(agent_router(
+    CHARACTER_DB, ROLE_DIR, SOVITS_PRESET_DIR, lambda job: _run_job(job, None), _serialize_audio,
+))
 
 
 def _get_requested_preset(voice_preset: str) -> VoicePreset | None:
