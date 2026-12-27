@@ -42,7 +42,7 @@ V2 预设单独保存在 `.local-state/gpt-sovits-v2-presets/` 中。工作台�
 
 ## 本地配置格式
 
-新建的角色、音色和 V2 预设统一使用 UTF-8 JSON，每个文件保存一个对象。顶层的 `schema_version` 为整数 `1`，`kind` 标识记录类型。可用 [JSON Schema](profile.schema.json) 检查文件结构。跨机器分享请使用「导出角色包」，ZIP 内的 `manifest.json` 使用独立的包版本标记 `SimpleTTSWorkflow/1`。
+新建的角色、音色和 V2 预设统一使用 UTF-8 JSON，每个文件保存一个对象。顶层的 `schema_version` 为整数 `1`，`kind` 标识记录类型。可用 [JSON Schema](profile.schema.json) 检查文件结构。跨机器分享请使用「设置 → 导出整合包」，`.ttspack` 使用 ZIP 格式，包内的 `manifest.json` 使用独立的包版本标记 `SimpleTTSWorkflow/1`。
 
 ### 角色
 
@@ -122,6 +122,8 @@ role/
 仓库提供了 `role/示例预设/` 作为模板；补充真实参考音频后才会出现在页面下拉框中。
 
 ## HTTP API
+
+使用 Agent 批量提交脚本并同步到前端时，参见 [Agent 配音 API v1](agent-api.md)。旧的 `/api/generate` 仍然同步返回结果，不进入 Agent 队列。
 
 服务提供以下主要入口：
 
