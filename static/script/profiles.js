@@ -5,12 +5,11 @@ import { roleStorage } from "../generation/storage.js";
 import { showView } from "../shared/navigation.js";
 import { roleRows, sameName, linkedDraft } from "./identity.js";
 import { guardEditor } from "../shared/editor-guard.js";
-import { bindPackages } from "./packages.js";
 
 const get = id => document.getElementById(id);
 const initial = name => Array.from(name.trim())[0]?.toUpperCase() || "+";
 
-export function bindProfiles({ form, roles, notify, save, openVoice, registerVoice, sync, apply }) {
+export function bindProfiles({ form, roles, notify, save, openVoice, sync, apply }) {
   const editor = get("role-form");
   const engine = editor.elements.engine;
   const name = get("role-name");
@@ -42,27 +41,11 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     message();
   }
 
-  bindPackages({
-    available: () => ({ profiles, presets, selected, busy, dirty }),
-    notify,
-    async imported(result) {
-      profiles.push(...result.characters);
-      legacy = legacy.filter(item => !profiles.some(saved => sameName(item.name, saved.name)));
-      for (const voice of result.voices) registerVoice(voice);
-      for (const config of result.v2) {
-        const option = new Option(config.name, config.name);
-        option.dataset.config = JSON.stringify(config);
-        v2.add(option);
-        get("v2-preset").add(option.cloneNode(true));
-      }
-      search.value = "";
-      const first = result.characters[0];
-      if (!dirty && first) await choose(first, true);
-      else renderList();
-      const count = result.characters.length + result.voices.length + result.v2.length;
-      message("已导入 " + count + " 项。" + (result.v2.length ? "V2 预设可在跨语言克隆中选择。" : ""));
-    },
-  });
+  function imported(result) {
+    profiles.push(...result.characters);
+    legacy = legacy.filter(item => !profiles.some(saved => sameName(item.name, saved.name)));
+    renderList();
+  }
 
   function setPresets(values) {
     const current = preset.value;
@@ -329,5 +312,5 @@ export function bindProfiles({ form, roles, notify, save, openVoice, registerVoi
     dirty = false;
     notify("已应用 " + profile.name + " · 台词请在工作台编辑");
   };
-  return { open, setPresets };
+  return { open, setPresets, imported };
 }

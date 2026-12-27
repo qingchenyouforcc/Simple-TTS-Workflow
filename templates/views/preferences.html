@@ -6,6 +6,16 @@
     </div>
     <button id="close-settings" class="secondary-button" type="button">← 返回</button>
   </header>
+  <section id="package-panel" class="panel" aria-labelledby="package-heading">
+    <div>
+      <h2 id="package-heading"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>角色与音色整合包</h2>
+      <p>勾选角色和预设打包迁移，或拖入 .ttspack 和旧版 ZIP 文件导入。</p>
+    </div>
+    <div class="package-actions">
+      <button type="button" id="package-import" class="secondary-button">导入整合包</button>
+      <button type="button" id="package-export" class="secondary-button">导出整合包</button>
+    </div>
+  </section>
   <form id="settings-form">
     <div class="preferences-grid">
       <section class="panel">

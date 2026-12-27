@@ -67,4 +67,8 @@ export function bindVoiceLibrary({form, presets, registerVoice, notify}) {
   get("voice-new").onclick = () => { if (mayLeave()) { choose(); editor.elements.name.focus(); } };
   search.oninput = render;
   get("voices-back").onclick = () => get("studio-nav").click();
+  return function imported(result) {
+    characters?.push(...result.characters);
+    render();
+  };
 }

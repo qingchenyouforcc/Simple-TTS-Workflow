@@ -1,4 +1,5 @@
 import { resolveVoice, selectReference } from "../voices/lookup.js";
+import { bindPackages } from "../script/packages.js";
 import { bindVoiceLibrary } from "../voices/library.js";
 import { bindVoiceEditor } from "../voices/editor.js";
 import { roleLines } from "../script/roles.js";
@@ -84,9 +85,29 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     });
   };
   const roles = bindRoleWorkspace({
-    form, restoreUpload, openVoice, registerVoice, refresh: updateModeUI, notify: showToast, onRoleChange,
+    form, restoreUpload, openVoice, refresh: updateModeUI, notify: showToast, onRoleChange,
   });
-  bindVoiceLibrary({form, presets: () => voicePresets, registerVoice, notify: showToast});
+  const updateLibrary = bindVoiceLibrary({form, presets: () => voicePresets, registerVoice, notify: showToast});
+  bindPackages({
+    notify: showToast,
+    imported(result) {
+      if (result.voices.length) {
+        presetError = "";
+        voicePresets.push(...result.voices);
+        renderVoicePresetOptions();
+        roles.setPresets(voicePresets);
+        updateModeUI();
+      }
+      for (const config of result.v2) {
+        const option = new Option(config.name, config.name);
+        option.dataset.config = JSON.stringify(config);
+        document.getElementById("role-v2").add(option);
+        document.getElementById("v2-preset").add(option.cloneNode(true));
+      }
+      roles.imported(result);
+      updateLibrary(result);
+    },
+  });
   for (const card of modeCards) {
     card.addEventListener("click", () => {
       if (roles.current) {

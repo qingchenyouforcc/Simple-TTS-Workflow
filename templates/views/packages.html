@@ -1,0 +1,13 @@
+<input id="package-file" type="file" accept=".ttspack,.zip,application/zip" hidden>
+<dialog id="package-dialog" aria-labelledby="package-title">
+  <h2 id="package-title"></h2>
+  <p id="package-hint"></p>
+  <label id="package-all"><input type="checkbox"> 全选</label>
+  <div id="package-list"></div>
+  <p id="package-note"></p>
+  <p id="package-error" role="alert" hidden></p>
+  <footer>
+    <button id="package-cancel" class="secondary-button">取消</button>
+    <button id="package-confirm" class="primary-button"></button>
+  </footer>
+</dialog>

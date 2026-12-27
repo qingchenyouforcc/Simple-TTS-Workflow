@@ -3,7 +3,7 @@ import { syncProfile } from "./identity.js";
 import { applyAssetPath } from "../studio/assets.js";
 import { scriptText } from "./roles.js";
 
-export function bindRoleWorkspace({ form, restoreUpload, openVoice, registerVoice, refresh, notify, onRoleChange }) {
+export function bindRoleWorkspace({ form, restoreUpload, openVoice, refresh, notify, onRoleChange }) {
   const byId = id => document.getElementById(id);
   const toolbar = byId("role-bar");
   const tabs = byId("role-tabs");
@@ -52,7 +52,7 @@ export function bindRoleWorkspace({ form, restoreUpload, openVoice, registerVoic
   };
 
   const profileOptions = {
-    form, roles, notify, save, openVoice, registerVoice,
+    form, roles, notify, save, openVoice,
     sync(draft, values, id) {
       syncProfile(draft, values, id);
       if (active === draft) showRole(draft);
@@ -214,5 +214,5 @@ export function bindRoleWorkspace({ form, restoreUpload, openVoice, registerVoic
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
-  return { roles, leave, changeEngine, setPresets, captureDraft, restoreDraft, entries() { save(); return roles.slice(); }, get current() { return active?.name || ""; } };
+  return { imported(result) { profiles?.imported(result); }, roles, leave, changeEngine, setPresets, captureDraft, restoreDraft, entries() { save(); return roles.slice(); }, get current() { return active?.name || ""; } };
 }

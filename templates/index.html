@@ -65,6 +65,7 @@
       </div>
     </div>
 
+    {% include "views/packages.html" %}
     {% include "studio/assets.html" %}
     {% from "studio/voice.html" import voice_form %}
     <dialog id="voice-dialog" aria-labelledby="voice-title">{{ voice_form("voice") }}</dialog>
