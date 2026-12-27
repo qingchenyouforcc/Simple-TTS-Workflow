@@ -18,7 +18,7 @@ async function api(path, method = "GET") {
   return data;
 }
 
-export function bindAgent(notify, openLibrary) {
+export function bindAgent(notify, openLibrary, results) {
   const panel = get("view");
   const list = get("list");
   const lines = get("lines");
@@ -85,8 +85,11 @@ export function bindAgent(notify, openLibrary) {
     }
     // Do not replace existing players on progress updates or when a new section arrives.
     const offset = shown?.id === job.id ? shown.items.length : 0;
-    for (const item of job.items.slice(offset)) {
-      const row = track(labelTake(item, item.role), item.index, notify);
+    for (const item of job.items) {
+      const selected = results?.selected?.(job.id, item.index) || labelTake(item, item.role);
+      if (item.index <= offset && lines.children[item.index - 1].dataset.url === selected.url) continue;
+      const row = track(selected, item.index, notify);
+      row.dataset.url = selected.url;
       const line = job.lines[item.index - 1];
       row.querySelector(".track-meta").append(node("span", modeMeta[line.mode]?.title || line.mode));
       if (line.style) row.querySelector(".track-meta").append(node("span", line.style));
@@ -109,6 +112,8 @@ export function bindAgent(notify, openLibrary) {
     get("start").hidden = job.status !== "draft";
     get("cancel").hidden = !["draft", "queued", "running"].includes(job.status);
     get("library").hidden = !job.output_batch;
+    get("results").hidden = !job.completed;
+    get("results").onclick = () => results.open(job);
     get("library").onclick = () => openLibrary(job.output_batch);
     get("download").hidden = !job.archive_url || active(job);
     if (job.archive_url) get("download").href = job.archive_url;
@@ -137,6 +142,14 @@ export function bindAgent(notify, openLibrary) {
       }
       initialized = true;
       delay = running || !panel.hidden ? 1000 : 3000;
+      const recorded = jobs.filter(job => job.completed > 0);
+      // Catch up one batch per poll, newest first, even with the Agent tab hidden.
+      const missing = results && recorded.find(results.needs);
+      let detail;
+      if (missing) {
+        detail = await api("jobs/" + missing.id);
+        results.sync(detail, missing === recorded[0]);
+      }
       if (!panel.hidden) {
         get("empty").hidden = Boolean(jobs.length);
         get("grid").hidden = !jobs.length;
@@ -145,7 +158,7 @@ export function bindAgent(notify, openLibrary) {
           const selected = jobs.find(job => job.id === pinned) || running || jobs[0];
           renderList(selected);
           if (shown?.id !== selected.id || shown.completed !== selected.completed) {
-            const detail = await api("jobs/" + selected.id);
+            if (detail?.id !== selected.id) detail = await api("jobs/" + selected.id);
             if (!again) renderJob(detail);
           } else renderJob({...shown, ...selected});
         }

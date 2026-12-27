@@ -75,10 +75,12 @@ export function createReview(groups, refresh, save) {
     stopped = false;
     update();
     const queue = new Set(force ? items() : []);
+    const sources = new Set();
     while (!stopped) {
       const item = items().find(i => queue.has(i) || (!i.review && auto.ariaPressed === "true"));
       if (!item) break;
       queue.delete(item);
+      sources.add(groups()[0]?.agentId);
       try {
         const response = await fetch("/api/results/review", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -95,7 +97,7 @@ export function createReview(groups, refresh, save) {
     }
     running = false;
     update();
-    save();
+    save(sources);
   }
 
   function setAuto(enabled) {

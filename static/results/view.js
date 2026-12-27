@@ -27,7 +27,7 @@ export function createResults({ select, applyRecommendations, regenerateOne, reg
   }
   function decide(item) {
     refreshReview(item);
-    saveReviews();
+    saveReviews(new Set([batches[0]?.agentId]));
     review();
   }
   get("review-export").onclick = () => exportReport(groupsInWorkspace());
@@ -85,7 +85,7 @@ export function createResults({ select, applyRecommendations, regenerateOne, reg
   }
 
   let visible = [];
-  function draw(changedGroup) {
+  function draw(changedGroup, append = false) {
     const groups = batches.flatMap(batch => batch.resultGroups);
     tabs.render(groups);
     const query = search.value.trim().toLowerCase();
@@ -102,13 +102,17 @@ export function createResults({ select, applyRecommendations, regenerateOne, reg
       const old = list.children[index];
       old.querySelector("audio").pause();
       old.replaceWith(row(changedGroup));
+    } else if (append && visible.every((group, i) => next[i] === group)) {
+      // A new section can arrive while a previous line is playing.
+      for (const group of next.slice(visible.length)) list.append(row(group));
     } else replaceTracks(list, next.map(row));
     visible = next;
     get("results-count").textContent = groups.length;
     get("results-count").hidden = !groups.length;
     const total = groups.reduce((sum, group) => sum + group.versions.length, 0);
+    const source = batches[0]?.agentId ? "Agent · " + batches[0].title : "当前工作区 · " + batches.length + " 组";
     get("result-summary").textContent = groups.length
-      ? "当前工作区 · " + batches.length + " 组 · " + groups.length + " 句台词 · " + total + " 个音频版本"
+      ? source + " · " + groups.length + " 句台词 · " + total + " 个音频版本"
       : "工作台生成的音频会显示在这里。";
     get("result-count").textContent = groups.length ? "显示 " + visible.length + " / " + groups.length + " 句" : "";
     empty.hidden = busy || Boolean(next.length);
@@ -117,32 +121,48 @@ export function createResults({ select, applyRecommendations, regenerateOne, reg
     locate.textContent = ids.size === 1 ? "在输出库查看 ↗" : "打开输出库 ↗";
     locate.onclick = () => openLibrary(ids.size === 1 ? [...ids][0] : null, tabs.value);
     const first = scoped[0];
-    const single = first && batches.some(batch =>
+    const single = first && batches.some(batch => batch.agentId ? batch.agentId === first.agentId :
       batch.resultGroups[0] === first && batch.resultGroups.length === scoped.length);
     for (const action of actions) action.hidden = !single || Boolean(filtered);
     actions[1].hidden ||= !versions.length;
-    const name = first?.role || "未分角色";
-    const directory = first && selected(first).outputDir;
+    const name = first?.agentId && !tabs.value ? batches[0].title : first?.role || "未分角色";
+    const directory = first && !first.agentId && selected(first).outputDir;
     const copy = get("copy-result-directory");
-    copy.hidden = !single || !directory;
-    copy.title = directory || "";
+    copy.hidden = !single || !(directory || first.agentId);
+    copy.title = directory || "复制整批录音的输出目录";
     copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(directory); showToast("已复制输出目录"); }
+      try {
+        let path = directory;
+        if (!path) {
+          const { batches } = await (await fetch("/api/outputs", {cache:"no-store"})).json();
+          path = batches.find(batch => batch.id === batchId(selected(first).item))?.path;
+        }
+        if (!path) throw new Error();
+        await navigator.clipboard.writeText(path);
+        showToast("已复制输出目录");
+      }
       catch { showToast("无法复制，请在输出库中查看目录"); }
     };
-    actions[0].onclick = () => regenerate(first);
+    actions[0].title = "为「" + name + "」的 " + scoped.length + " 句各新增一个版本";
+    actions[0].onclick = () => regenerate(first, scoped);
     actions[1].onclick = () => {
       const discard = versions.reduce((sum, group) => sum + group.versions.length - 1, 0);
-      if (confirm("将永久删除「" + name + "」未选中的 " + discard + " 个音频文件，确认继续？")) retain(first);
+      if (confirm("将永久删除「" + name + "」未选中的 " + discard + " 个音频文件，确认继续？")) retain(first, scoped);
     };
     actions[2].onclick = () => {
-      if (confirm("清空「" + name + "」的 " + scoped.length + " 句结果？磁盘文件会保留。")) clear(first);
+      if (confirm("清空「" + name + "」的 " + scoped.length + " 句结果？磁盘文件会保留。")) clear(first, scoped);
     };
   }
 
   multiple.onclick = () => { multiple.ariaPressed = String(multiple.ariaPressed !== "true"); draw(); };
   search.oninput = () => draw();
+  function resetFilters() {
+    search.value = "";
+    filter.ariaPressed = multiple.ariaPressed = "false";
+    tabs.select("");
+  }
   return {
+    showAll() { resetFilters(); draw(); },
     locate(group) {
       search.value = "";
       filter.ariaPressed = "false";
@@ -152,9 +172,10 @@ export function createResults({ select, applyRecommendations, regenerateOne, reg
       showView("results");
       focusTrack(list.children[visible.indexOf(group)]);
     },
-    render(next, changedGroup) {
+    render(next, changedGroup, append) {
+      if (batches[0]?.agentId !== next[0]?.agentId) resetFilters();
       batches = next;
-      draw(changedGroup);
+      draw(changedGroup, append);
       review();
     },
     busy(value) {

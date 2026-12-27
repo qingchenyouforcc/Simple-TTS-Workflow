@@ -1,3 +1,4 @@
+#result-source { max-width: min(100%, 340px); min-height: 38px; padding: 6px 10px; border: 1px solid var(--border); background: var(--surface-soft); border-radius: var(--radius-sm); font-size: 13px }
 .recordings-view .panel > .result-tools {
   justify-content: flex-start; padding-block: 10px; min-height: 54px;
   font-size: 13px; color: var(--text-faint); background: var(--surface-soft);

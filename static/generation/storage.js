@@ -54,6 +54,7 @@ const record = (() => {
 })();
 
 export const resultStorage = record("results");
+export const agentStorage = record("agent-results");
 export const roleStorage = record("role-profiles");
 
 

@@ -2,7 +2,7 @@
   <header class="workspace-header">
     <div>
       <h1 id="agent-heading">Agent 配音任务</h1>
-      <p class="workspace-description">同步本机 API 提交的台词与音频，工作台草稿保持不变。重启服务后可在输出库找到录音。</p>
+      <p class="workspace-description">录音自动同步到生成结果，可按角色试听和初审。工作台草稿保持不变。</p>
     </div>
     <div class="track-actions">
       <span id="agent-sync" role="status">正在连接…</span>
@@ -26,6 +26,7 @@
         <div class="track-actions">
           <button id="agent-cancel" class="secondary-button">取消任务</button>
           <button id="agent-start" class="track-primary">开始配音</button>
+          <button id="agent-results" class="track-primary" hidden>查看生成结果 ↗</button>
           <button id="agent-library">在输出库查看 ↗</button>
           <a id="agent-download" class="track-primary" download>整批下载</a>
         </div>
