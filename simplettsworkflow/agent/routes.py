@@ -1,8 +1,8 @@
 """Local-only, versioned API for Agent clients and the task monitor."""
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 
 from .plan import Speakers, Submission
-from .responses import Catalog, JobDetail, JobList, Preview
+from .responses import Catalog, JobDetail, JobList, JobSummary, Preview
 from .queue import JobQueue
 
 
@@ -45,6 +45,10 @@ def agent_router(database, voices, v2_root, run, serialize):
     @router.get("/jobs/{job_id}", summary="读取台词、进度、已完成的音频和下载地址")
     def detail(job_id: str) -> JobDetail:
         return queue.get(job_id)
+
+    @router.get("/jobs/{job_id}/wait", summary="等待任务结束。超时返回进度摘要，草稿或结束时返回详情")
+    async def wait(job_id: str, timeout: float = Query(20, gt=0, le=30)) -> JobDetail | JobSummary:
+        return await queue.wait(job_id, timeout)
 
     @router.post("/jobs/{job_id}/start", status_code=202, summary="启动草稿")
     def start(job_id: str) -> JobDetail:

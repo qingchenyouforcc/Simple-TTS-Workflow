@@ -1,4 +1,5 @@
 """Bounded, single-process FIFO. Browser clients only observe work, never run it."""
+import asyncio
 import logging
 from collections import deque
 from dataclasses import dataclass, field, replace
@@ -27,6 +28,12 @@ class Task:
     output_batch: str = ""
     error: str = ""
     section_size: int = 0
+    waiters: dict = field(default_factory=dict)
+
+    def finish(self, status):
+        self.status = status
+        for event, loop in self.waiters.items():
+            loop.call_soon_threadsafe(event.set)
 
     def snapshot(self, detail=True):
         done = len(self.items)
@@ -66,6 +73,25 @@ class JobQueue:
     def get(self, key):
         with self.lock:
             return self._find(key).snapshot()
+
+    async def wait(self, key, timeout):
+        # Register under the same lock as finish(). Never occupy an HTTP worker
+        # thread or lose a completion between checking status and subscribing.
+        with self.lock:
+            task = self._find(key)
+            if task.status in FINISHED or task.status == "draft":
+                return task.snapshot()
+            event = asyncio.Event()
+            task.waiters[event] = asyncio.get_running_loop()
+        try:
+            await asyncio.wait_for(event.wait(), timeout)
+        except TimeoutError:
+            pass
+        finally:
+            with self.lock:
+                del task.waiters[event]
+        with self.lock:
+            return task.snapshot(detail=task.status in FINISHED)
 
     def _existing(self, script):
         if script.request_id:
@@ -119,7 +145,7 @@ class JobQueue:
             if task.status in {"running", "cancelling"}:
                 task.status = "cancelling"
             else:
-                task.status = "cancelled"
+                task.finish("cancelled")
             return task.snapshot()
 
     def _drain(self):
@@ -136,13 +162,13 @@ class JobQueue:
                 logger.exception("Agent job %s failed", task.id)
                 with self.lock:
                     task.error = str(exc)[:500] if isinstance(exc, ValueError) else "生成失败，请检查模型、参考音频和服务日志。"
-                    task.status = "failed"
+                    task.finish("failed")
 
     def _generate(self, task):
         for part in task.plan.parts:
             with self.lock:
                 if task.status == "cancelling":
-                    task.status = "cancelled"
+                    task.finish("cancelled")
                     return
                 task.section_size = len(part.texts)
             output = replace(part.role_output, batch=task.output_batch)
@@ -161,4 +187,4 @@ class JobQueue:
                 task.items.extend(items)
                 task.section_size = 0
         with self.lock:
-            task.status = "completed"
+            task.finish("completed")

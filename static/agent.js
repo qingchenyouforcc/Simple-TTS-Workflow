@@ -144,7 +144,7 @@ export function bindAgent(notify, openLibrary) {
         else {
           const selected = jobs.find(job => job.id === pinned) || running || jobs[0];
           renderList(selected);
-          if (shown?.id !== selected.id || shown.completed !== selected.completed || shown.status !== selected.status) {
+          if (shown?.id !== selected.id || shown.completed !== selected.completed) {
             const detail = await api("jobs/" + selected.id);
             if (!again) renderJob(detail);
           } else renderJob({...shown, ...selected});

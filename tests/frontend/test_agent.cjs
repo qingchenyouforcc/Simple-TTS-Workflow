@@ -65,6 +65,8 @@ test("Agent poll syncs drafts, progress and partial audio without replacing a pl
   await get("start").onclick();
   await flush();
   assert.deepEqual(requests[2], ["/api/agent/v1/jobs/abc/start", "POST", "1"]);
+  assert.equal(requests.filter(([url]) => url.endsWith("/jobs/abc")).length, 1);
+  assert.equal(get("start").hidden, true);
   Object.assign(job, {status:"running", completed:1, progress:.5});
   await poll();
   const first = get("lines").children[0];

@@ -140,6 +140,37 @@ def test_cancel_and_recover(studio):
     assert wait_for(api, next_job["id"], "completed")["completed"] == 1
 
 
+def test_wait_returns_summary_then_wakes_multiple_clients(studio):
+    from concurrent.futures import ThreadPoolExecutor
+
+    api, calls, started, release = studio
+    data = {"lines": [{"voice": "甲", "text": "等待"}]}
+    key = api.post(JOBS, json=data).json()["id"]
+    url = f"{JOBS}/{key}/wait"
+    assert started.wait(3)
+    assert api.get(url + "?timeout=31").status_code == 422
+    assert api.get(url, headers={"X-Studio-Agent": ""}).status_code == 403
+    summary = api.get(url + "?timeout=0.01").json()
+    assert summary["status"] == "running"
+    assert not {"items", "lines", "archive_url"}.intersection(summary)
+    with ThreadPoolExecutor(2) as pool:
+        readers = [pool.submit(api.get, url + "?timeout=2") for _ in range(2)]
+        draft = api.post(JOBS, json={**data, "start": False}).json()
+        other = f"{JOBS}/{draft['id']}"
+        assert api.get(other + "/wait").json() == draft
+        api.post(other + "/start").raise_for_status()
+        api.post(other + "/cancel").raise_for_status()
+        assert api.get(other + "/wait").json()["status"] == "cancelled"
+        release.set()
+        for reader in readers:
+            result = reader.result().json()
+            assert result["status"] == "completed" and result["items"][0]["index"] == 1
+    assert len(calls) == 1
+    assert api.get(url).json() == api.get(f"{JOBS}/{key}").json()
+    bad = api.post(JOBS, json={"lines": [{"voice": "甲", "text": "失败"}]}).json()
+    assert api.get(f"{JOBS}/{bad['id']}/wait").json()["error"] == "模拟失败"
+
+
 def test_agent_uses_real_dispatch_and_metadata(monkeypatch, tmp_path):
     from simplettsworkflow.engines import gpt_sovits
     from simplettsworkflow.generation.candidates import CandidateStore
