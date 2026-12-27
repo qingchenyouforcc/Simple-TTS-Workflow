@@ -1,0 +1,38 @@
+#agent-badge, #agent-count { font-size: 12px; color: var(--primary); background: var(--primary-soft); padding: 1px 7px; border-radius: 12px; font-variant-numeric: tabular-nums }
+#agent-view .secondary-button { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: var(--radius-sm); color: var(--text); text-decoration: none; font-size: 13px }
+#agent-grid { display: grid; grid-template-columns: minmax(225px,24%) minmax(0,1fr); gap: var(--gap); align-items: start }
+#agent-grid aside { padding: 16px }
+#agent-count { margin-left: 6px }
+#agent-list { display: grid; gap: 5px; margin-top: 14px; max-height: 68vh; overflow: auto; scrollbar-width: thin }
+#agent-list button { display: grid; justify-content: stretch; padding: 12px; gap: 4px; text-align: left; min-width: 0; border: 1px solid transparent }
+#agent-list button[aria-pressed=true] { border-color: color-mix(in srgb,var(--primary) 32%,transparent) }
+#agent-list strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+#agent-list small, #agent-state, #agent-sync, #agent-empty p { color: var(--text-soft); font-size: 13px }
+#agent-state { margin-top: 5px; font-variant-numeric: tabular-nums }
+#agent-progress { display: block; appearance: none; width: 100%; height: 4px; border: none; background: var(--surface-soft) }
+#agent-progress::-webkit-progress-bar { background: var(--surface-soft) }
+#agent-progress::-webkit-progress-value { background: var(--primary) }
+#agent-error, #agent-sync.offline { color: var(--danger) }
+#agent-error { padding: 12px 22px; background: var(--danger-soft) }
+#agent-view #agent-empty { padding: clamp(18px,3vw,36px) }
+#agent-empty p { margin-top: 8px }
+#agent-example { padding: 18px; white-space: pre-wrap; background: var(--surface-soft); border-radius: var(--radius-md); font-size: 13px }
+#agent-lines .track-meta { overflow-wrap: anywhere }
+#agent-lines .pending .track-player { justify-content: end; font-size: 13px; color: var(--text-faint) }
+#agent-lines .current { background: var(--primary-soft) }
+#agent-lines .current .track-player { color: var(--primary) }
+@media (max-width: 1180px) {
+  .mast nav { gap: 10px }
+  .mast .local { display: none }
+}
+@media (max-width: 970px) {
+  .mast nav .icon, .brand em { display: none }
+  #agent-grid { grid-template-columns: minmax(0,1fr) }
+  #agent-list { display: flex; overflow-x: auto }
+  #agent-list button { flex: 0 0 180px }
+}
+@media (max-width: 680px) {
+  .mast nav { gap: 3px; overflow-x: auto }
+  .mast nav button { padding: 0 4px }
+  #agent-badge { padding-inline: 4px }
+}

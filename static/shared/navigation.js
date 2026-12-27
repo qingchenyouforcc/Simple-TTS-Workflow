@@ -44,7 +44,8 @@ export function showView(view) {
   }
 
   for (const audio of document.querySelectorAll("audio")) audio.pause();
-  for (const [name, button] of Object.entries({studio: studioNav, roles: document.querySelector("#roles-nav"), voices: document.querySelector("#voices-nav"), results: resultsNav, library: libraryNav})) {
+  for (const button of document.querySelectorAll(".mast nav button")) {
+    const name = button.id.replace(/-nav$/, "");
     if (name === view) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
@@ -76,6 +77,7 @@ export function bindNavigation(openPreferences) {
   };
   document.querySelector("#close-settings").onclick = () => showView(previous);
   libraryNav.onclick = () => showView("library");
+  document.querySelector("#agent-nav").onclick = () => showView("agent");
   resultsNav.onclick = () => showView("results");
   backToStudio.onclick = studioNav.onclick = () => showView("studio");
   themeToggle.onclick = toggleTheme;

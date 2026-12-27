@@ -1,4 +1,5 @@
 import { bindWorkspace } from "./workspace/persistence.js";
+import { bindAgent } from "./agent.js";
 import { updateProgress, requestWithProgress } from "./generation/progress.js";
 import { bindLibrary } from "./library/view.js";
 import { prepareRoles } from "./script/batch.js";
@@ -63,6 +64,7 @@ function configure(next, previous = {}) {
 
 configure(preferences);
 bindNavigation(bindPreferences(preferences, configure, showToast));
+bindAgent(showToast, library.open);
 form.addEventListener("submit", event => {
   event.preventDefault();
   if (!generation.busy && studio.validate()) {

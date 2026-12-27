@@ -1,0 +1,38 @@
+<section id="agent-view" class="app-view recordings-view" data-view-panel="agent" aria-labelledby="agent-heading" hidden>
+  <header class="workspace-header">
+    <div>
+      <h1 id="agent-heading">Agent 配音任务</h1>
+      <p class="workspace-description">同步本机 API 提交的台词与音频，工作台草稿保持不变。重启服务后可在输出库找到录音。</p>
+    </div>
+    <div class="track-actions">
+      <span id="agent-sync" role="status">正在连接…</span>
+      <a href="/docs#/Agent" target="_blank" rel="noopener" class="secondary-button">API 文档 ↗</a>
+    </div>
+  </header>
+  <div id="agent-empty" class="panel" hidden>
+    <h2>等待 Agent 提交任务</h2>
+    <p>先查询角色和音色，或复制下方示例创建一份待确认草稿。将 start 设为 true 即可直接排队配音。</p>
+    <pre id="agent-example"></pre>
+    <button id="agent-copy" class="secondary-button">复制请求示例</button>
+  </div>
+  <div id="agent-grid" hidden>
+    <aside class="panel">
+      <h2>最近任务 <span id="agent-count"></span></h2>
+      <div id="agent-list"></div>
+    </aside>
+    <article class="panel">
+      <div class="track-tools">
+        <div><h2 id="agent-title"></h2><p id="agent-state" role="status"></p></div>
+        <div class="track-actions">
+          <button id="agent-cancel" class="secondary-button">取消任务</button>
+          <button id="agent-start" class="track-primary">开始配音</button>
+          <button id="agent-library">在输出库查看 ↗</button>
+          <a id="agent-download" class="track-primary" download>整批下载</a>
+        </div>
+      </div>
+      <progress id="agent-progress" max="1" aria-label="任务进度"></progress>
+      <p id="agent-error" role="alert" hidden></p>
+      <div id="agent-lines"></div>
+    </article>
+  </div>
+</section>
