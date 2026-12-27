@@ -49,6 +49,9 @@ class CandidateStore:
             metadata_path = directory / "metadata.json"
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             stage = Path(result.output_dir)
+            stage_meta = stage / "metadata.json"
+            retry_reference = (json.loads(stage_meta.read_text(encoding="utf8")).get("reference_audio")
+                               if stage_meta.is_file() else None)
             published = []
             reference_target = None
             analyses = {entry.index: vars(entry) for entry in result.emotion_analyses}
@@ -76,6 +79,8 @@ class CandidateStore:
                                              url=audio_url(self.root, destination)))
                     index += 1
                     metadata["items"].append(dict(vars(published[-1]), index=index, line_index=line))
+                    if retry_reference is not None:
+                        metadata["items"][-1]["reference_audio"] = retry_reference
                     if item.index in analyses:
                         metadata.setdefault("emotion_analyses", []).append(dict(analyses[item.index], index=index))
                 reference = stage / "design_reference.wav"

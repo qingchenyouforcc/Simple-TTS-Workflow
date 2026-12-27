@@ -24,6 +24,7 @@ class Comparison:
     issues: list[str]
     critical: bool = False
     tail_missing: bool = False
+    positions: tuple[int, ...] = ()
 
 
 def tokens(text):
@@ -113,11 +114,13 @@ def analyze(text, transcript):
                  for a, b in zip(target, heard)]
     diff = SequenceMatcher(None, target, heard, autojunk=False)
     urgent, notes = [], []
+    positions = []
     tail = False
     for kind, i, j, k, l in diff.get_opcodes():
         if kind == "equal":
             continue
         missing, added = target[i:j], heard[k:l]
+        positions.append(k)
         key = any(map(important, missing + added))
         if kind == "delete":
             tail = j == len(target)
@@ -137,7 +140,7 @@ def analyze(text, transcript):
         else:
             notes.append(message)
     score = round(100 * diff.ratio())
-    return Comparison(category, score, (urgent + notes)[:4], bool(urgent) or score < 60, tail)
+    return Comparison(category, score, (urgent + notes)[:4], bool(urgent) or score < 60, tail, tuple(positions))
 
 
 def compare(text, transcript):

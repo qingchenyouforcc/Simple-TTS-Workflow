@@ -105,3 +105,37 @@ def test_cut_and_copied_audio(tmp_path, monkeypatch):
     report = review.review(path, "please come")
     assert any("波形重复" in m for m in report["issues"])
     assert not any("截断" in m for m in report["issues"])
+
+
+def test_voice_match_and_timed_review(tmp_path, monkeypatch):
+    import json
+    from simplettsworkflow.generation import speaker
+    path = tmp_path / "line.wav"
+    ref = tmp_path / "ref.wav"
+    sf.write(path, np.r_[np.sin(np.arange(32000)*0.1)*0.5, np.zeros(1600)], 16000)
+    ref.write_bytes(path.read_bytes())
+    meta = dict(reference_audio="", items=[dict(filename=path.name, reference_audio=str(ref))])
+    (tmp_path / "metadata.json").write_text(json.dumps(meta))
+    monkeypatch.setattr(speaker, "embedding", lambda p: np.array([1., 0.]) if p == ref else np.array([0., 1.]))
+    monkeypatch.setattr(review, "transcribe", lambda *_: ("we leave", [0.1, 1.3]))
+    result = review.review(path, "we never leave")
+    assert result["speaker"]["similarity"] == 0
+    assert result["markers"] == [{"label": "文字差异", "time": 1.3}]
+    assert "note" in speaker.match_take(path, "语气词")
+    ref.unlink()
+    assert "note" in speaker.match_take(path, "普通台词")
+
+
+def test_short_recording_skips_model_and_match_endpoint_is_local(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from simplettsworkflow import app
+    from simplettsworkflow.generation import speaker
+    path = tmp_path / "short.wav"
+    sf.write(path, np.ones(1600)*0.1, 16000)
+    monkeypatch.setattr(speaker, "extractor", lambda: None)
+    assert speaker.embedding(path) is None
+    api = TestClient(app.app, base_url="http://localhost", client=("127.0.0.1", 8001))
+    files = {"audio": ("sample.wav", path.read_bytes())}
+    assert api.post("/api/voice-presets/match", files=files).status_code == 403
+    response = api.post("/api/voice-presets/match", files=files, headers={"X-Folder-Picker": "1"})
+    assert response.status_code == 400 and "有效语音不足" in response.json()["detail"]
