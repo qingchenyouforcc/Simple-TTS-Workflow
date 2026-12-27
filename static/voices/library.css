@@ -35,3 +35,5 @@
   #voices-view .cast-rail { grid-template-columns: 135px minmax(0,1fr) }
   #voice-search, #voice-new { margin:0; font-size:12px; padding:9px }
 }
+#voice-match { width: 100% }
+#voice-match-status { font-size: 12px; margin: 6px 0 12px; color: var(--text-soft); overflow-wrap: anywhere }

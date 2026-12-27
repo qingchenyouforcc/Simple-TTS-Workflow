@@ -7,6 +7,9 @@
   <div class="cast-grid">
     <aside class="cast-rail">
       <button id="voice-new">＋ 新建音色预设</button>
+      <input type="file" accept="audio/*" id="voice-query" hidden>
+      <button id="voice-match" class="secondary-button">用录音匹配音色</button>
+      <p id="voice-match-status" role="status">本机 CPU 比对 · 首次下载约 27 MB</p>
       <input id="voice-search" type="search" aria-label="搜索音色" placeholder="搜索音色或文件名">
       <div id="voice-list"></div>
     </aside>

@@ -329,6 +329,30 @@ async def generate(
     )
 
 
+@app.post("/api/voice-presets/match")
+def match_presets(request: Request, audio: UploadFile = File(...)):
+    _check_local_picker(request)
+    if not audio.size or audio.size > 64 * 1024 * 1024:
+        raise HTTPException(400, "请选择 64 MB 内的录音。")
+    prepare_engines()
+    from .generation.speaker import embedding
+    try:
+        query = embedding(audio.file)
+    except Exception as exc:
+        raise HTTPException(400, "无法匹配，请检查音频格式和 CAM++ 模型。") from exc
+    if query is None:
+        raise HTTPException(400, "有效语音不足，请选择更长的单人录音。")
+    matches = []
+    for voice in load_voice_presets(ROLE_DIR):
+        try:
+            vector = embedding(voice.audio_path)
+            if vector is not None:
+                matches.append(dict(name=voice.name, similarity=round(float(query @ vector), 3)))
+        except Exception:
+            logger.warning("Skipped unreadable preset %s", voice.name)
+    return sorted(matches, key=lambda m: -m["similarity"])
+
+
 class ReviewRequest(BaseModel):
     candidate_id: str = Field(min_length=1, max_length=2048)
     text: str = Field(min_length=1, max_length=4000)

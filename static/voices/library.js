@@ -11,6 +11,41 @@ export function bindVoiceLibrary({form, presets, registerVoice, notify}) {
   const editor = get("preset-form");
   const list = get("voice-list");
   const search = get("voice-search");
+  const match = get("voice-match");
+  const queryFile = get("voice-query");
+  const hint = get("voice-match-status");
+  let scores = null;
+  function resetMatch() {
+    scores = null;
+    hint.textContent = "本机 CPU 比对 · 首次下载约 27 MB";
+    match.textContent = "用录音匹配音色";
+  }
+  match.onclick = () => {
+    if (!scores) return queryFile.click();
+    resetMatch();
+    render();
+  };
+  queryFile.onchange = async () => {
+    const file = queryFile.files[0];
+    if (!file) return;
+    queryFile.value = "";
+    const body = new FormData();
+    body.set("audio", file);
+    match.disabled = true;
+    hint.textContent = "正在本机匹配，请稍候…";
+    try {
+      const rows = await localRequest("voice-presets/match", {
+        method:"POST", body, headers:{"X-Folder-Picker":"1"},
+      });
+      if (!rows.length) throw new Error("没有可比对的预设，请检查参考音频长度。");
+      scores = new Map(rows.map(row => [row.name, row.similarity]));
+      match.textContent = "退出音色匹配";
+      hint.textContent = file.name + " · 按相似度排序，点击预设试听";
+      search.value = "";
+      render();
+    } catch (error) { hint.textContent = error.message; }
+    finally { match.disabled = false; }
+  };
   const links = get("voice-links");
   let selected, characters, dirty = false;
   const open = bindVoiceEditor(registerVoice, editor);
@@ -22,7 +57,9 @@ export function bindVoiceLibrary({form, presets, registerVoice, notify}) {
   function render() {
     const query = search.value.trim().toLowerCase();
     list.replaceChildren();
-    for (const item of presets()) {
+    const entries = [...presets()];
+    if (scores) entries.sort((a,b) => (scores.get(b.name) ?? -2) - (scores.get(a.name) ?? -2));
+    for (const item of entries) {
       if (![item.name, item.audio_filename].some(value => value.toLowerCase().includes(query))) continue;
       const button = document.createElement("button");
       button.setAttribute("aria-pressed", String(item === selected));
@@ -31,7 +68,7 @@ export function bindVoiceLibrary({form, presets, registerVoice, notify}) {
       const text = document.createElement("span");
       text.textContent = item.name;
       const detail = document.createElement("small");
-      detail.textContent = item.audio_filename;
+      detail.textContent = scores ? (scores.has(item.name) ? "音色相似度 " + scores.get(item.name).toFixed(3) : "无法比对") : item.audio_filename;
       text.append(detail);
       button.append(badge, text);
       button.onclick = () => { if (item !== selected && mayLeave()) choose(item); };
@@ -49,6 +86,7 @@ export function bindVoiceLibrary({form, presets, registerVoice, notify}) {
     dirty = false;
     status.textContent = item ? "已保存到本机" : "";
     open({preset: item}, voice => {
+      resetMatch();
       search.value = "";
       choose(presets().find(preset => preset.name === voice.name));
       notify("已保存音色预设「" + voice.name + "」");
