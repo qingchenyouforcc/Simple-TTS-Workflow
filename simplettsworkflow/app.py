@@ -6,7 +6,6 @@ import os
 import shutil
 import time
 from datetime import datetime
-from threading import Lock
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -15,12 +14,14 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
 
 from .agent.routes import agent_router
 from .outputs.paths import RoleOutput
 from .outputs.routes import output_router
-from .generation.progress import lookup, report, tracking
+from .generation.progress import lookup, tracking
+from .generation.execution import GenerationRunner
+from .generation.routes import result_router
+from .presets.assets import registered_assets
 from .generation.candidates import CandidateStore
 from .presets import sovits as sovits_presets
 from .desktop.runtime import prepare_engines
@@ -52,13 +53,7 @@ CHARACTER_DB = BASE_DIR / ".local-state" / "characters.sqlite3"
 candidate_store = CandidateStore(OUTPUT_DIR, BASE_DIR / ".local-state" / "candidate-key")
 
 
-class CandidateSelection(BaseModel):
-    selected: str
-    discard: list[str] = Field(default_factory=list, max_length=1000)
-
-
-class RetainCandidatesRequest(BaseModel):
-    groups: list[CandidateSelection] = Field(min_length=1, max_length=1000)
+runner = GenerationRunner(prepare_engines, lambda: service, lambda: candidate_store)
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -193,20 +188,6 @@ async def generation_progress(key: str):
     return JSONResponse(lookup(key), headers={"Cache-Control": "no-store"})
 
 
-# The model cache and GPU are shared. Keep inference serialized off the event loop.
-_inference_lock = Lock()
-
-
-def _run_job(job, batch):
-    with _inference_lock:
-        prepare_engines()
-        report("准备模型")
-        result = job.run(service)
-        if batch is not None:
-            result = candidate_store.collect_generation(result, *batch)
-        return result
-
-
 @app.post("/api/generate")
 async def generate(
     ref_audio: UploadFile | None = File(None),
@@ -290,7 +271,7 @@ async def generate(
         )
         analyze = mode == MODE_SCENE_DUBBING and reused_analyses is None
         with tracking(progress_id, len(lines), analyze):
-            result = await run_in_threadpool(_run_job, job, batch)
+            result = await run_in_threadpool(runner.run, job, batch)
     except HTTPException:
         raise
     except ValueError as exc:
@@ -316,17 +297,7 @@ async def generate(
         result.output_dir,
         time.perf_counter() - request_started_at,
     )
-    return JSONResponse(
-        {
-            "output_dir": result.output_dir,
-            **({"output_batch": Path(result.output_dir).parent.name} if role_output else {}),
-            "items": [_serialize_audio(item) for item in result.items],
-            "emotion_analyses": [
-                _serialize_emotion_analysis(analysis)
-                for analysis in getattr(result, "emotion_analyses", [])
-            ],
-        }
-    )
+    return JSONResponse(runner.payload(result, grouped=role_output is not None))
 
 
 @app.post("/api/voice-presets/match")
@@ -353,44 +324,12 @@ def match_presets(request: Request, audio: UploadFile = File(...)):
     return sorted(matches, key=lambda m: -m["similarity"])
 
 
-class ReviewRequest(BaseModel):
-    candidate_id: str = Field(min_length=1, max_length=2048)
-    text: str = Field(min_length=1, max_length=4000)
-
-
-@app.post("/api/results/review")
-def review_candidate(request: ReviewRequest):
-    try:
-        path = candidate_store.resolve(request.candidate_id)
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(status_code=400, detail="无效的音频版本") from exc
-    prepare_engines()
-    from .generation.review import review
-
-    return review(path, request.text)
-
-
-@app.post("/api/results/retain")
-def retain_candidates(request: RetainCandidatesRequest):
-    try:
-        removed = candidate_store.retain([group.model_dump() for group in request.groups])
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except OSError as exc:
-        raise HTTPException(status_code=500, detail="清理文件失败，请检查文件权限后重试。") from exc
-    return {"removed": removed}
-
-
-def _serialize_audio(item) -> dict:
-    data = dict(item.__dict__)
-    # Services used by integrations may return paths outside the output root.
-    if Path(item.path).resolve().is_relative_to(candidate_store.root):
-        data["candidate_id"] = candidate_store.token(item.path)
-    return data
-
-
+app.include_router(result_router(
+    runner, lambda: registered_assets(CHARACTER_DB, ROLE_DIR, SOVITS_PRESET_DIR), _check_local_picker,
+))
+_serialize_audio = runner.recording
 app.include_router(agent_router(
-    CHARACTER_DB, ROLE_DIR, SOVITS_PRESET_DIR, lambda job: _run_job(job, None), _serialize_audio,
+    CHARACTER_DB, ROLE_DIR, SOVITS_PRESET_DIR, runner.run, runner.recording,
 ))
 
 
@@ -431,13 +370,3 @@ def _save_upload(upload: UploadFile) -> Path:
         shutil.copyfileobj(upload.file, file_obj)
     logger.info("Saved reference upload: filename=%s path=%s", upload.filename, destination)
     return destination
-
-
-def _serialize_emotion_analysis(analysis) -> dict:
-    return {
-        "index": analysis.index,
-        "text": analysis.text,
-        "instruction": analysis.instruction,
-        "description": getattr(analysis, "description", None),
-        "keywords": list(getattr(analysis, "keywords", ()) or ()),
-    }
