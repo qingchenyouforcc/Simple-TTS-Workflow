@@ -217,10 +217,10 @@ export function createGeneration({
   }
 
   function regenerateOne(group) {
-    return regenerateTakes(group, Array(state.regenerationCount).fill(group), false);
+    return regenerateTakes(group, Array(state.regenerationCount).fill(group));
   }
 
-  async function regenerateTakes(group, targets, wholeGroup) {
+  async function regenerateTakes(group, targets, { wholeGroup, automatic } = {}) {
     const batch = owner(group);
     if (state.restoringResults || state.generationInProgress || !batch) return;
     if (!batch.lastGenerationData && !batch.agentId) return;
@@ -251,7 +251,8 @@ export function createGeneration({
         changed(target, batch);
       }
       setResultState("success", "新版本已生成");
-      showToast((wholeGroup ? "本组" : "第 " + group.index + " 条") + "已新增 " + completed + " 个版本，可切换试听后选择");
+      if (!automatic) showToast((wholeGroup ? "本组" : "第 " + group.index + " 条") + "已新增 " + completed + " 个版本，可切换试听后选择");
+      return true;
     } catch (error) {
       setResultState("error", "重新生成失败");
       showToast("已生成 " + completed + "/" + count + " 个版本，已有版本已保留。" + (error.message || "请稍后重试"));
@@ -323,11 +324,12 @@ export function createGeneration({
 
   function retryBatch(group, scope) {
     const batch = owner(group);
-    if (batch?.agentId) return regenerateTakes(group, scope || [...batch.resultGroups], true);
+    if (batch?.agentId) return regenerateTakes(group, scope || [...batch.resultGroups], {wholeGroup: true});
     if (batch?.lastGenerationData) return generateAudio(batch.lastGenerationData, "", batch);
   }
 
   return {
+    regenerateOnce(group) { return regenerateTakes(group, [group], {automatic: true}); },
     refreshResults() { onChange(state.resultGroups); },
     applyRecommendations(choices) {
       if (state.generationInProgress || state.restoringResults) return;
