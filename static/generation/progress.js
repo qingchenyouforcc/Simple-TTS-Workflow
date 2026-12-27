@@ -26,7 +26,7 @@ function render(state, label, progress) {
 
 // Poll only while this POST is outstanding. A progress failure must never retry inference.
 export async function requestWithProgress(url, options) {
-  if (url !== "/api/generate") return fetch(url, options);
+  if (url !== "/api/generate" && url !== "/api/results/regenerate") return fetch(url, options);
   const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
   const controller = new AbortController();
   const studio = document.querySelector("#studio-status");
