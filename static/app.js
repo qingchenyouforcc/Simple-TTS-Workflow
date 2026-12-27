@@ -48,6 +48,7 @@ const results = createResults({
   saveReviews: () => scheduleSave(),
   openLibrary: library.open,
   select: generation.select,
+  applyRecommendations: generation.applyRecommendations,
   regenerateOne: generation.regenerateOne,
   regenerate: generation.retryBatch,
   retain: generation.retainSelectedCandidates,

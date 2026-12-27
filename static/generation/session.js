@@ -111,6 +111,7 @@ export function createGeneration({
   function select(group, index) {
     if (state.generationInProgress || !owner(group) || !group.versions[index]) return;
     group.selected = index;
+    group.manualSelection = true;
     changed(group);
   }
 
@@ -308,6 +309,13 @@ export function createGeneration({
 
   return {
     refreshResults() { onChange(state.resultGroups); },
+    applyRecommendations(choices) {
+      if (state.generationInProgress || state.restoringResults) return;
+      for (const [group, index] of choices) {
+        if (!group.manualSelection && group.versions[index]) group.selected = index;
+      }
+      changed();
+    },
     state, availableBatches, restore, captureBatches, restoreBatches, select, clear, switchWorkspace, generateAll, generateAudio, regenerateOne, retainSelectedCandidates, retryBatch,
     setCount(count) { state.regenerationCount = count; },
     get busy() { return state.generationInProgress || state.restoringResults; },

@@ -21,3 +21,6 @@
 .review-detail summary.pass { color: var(--primary) }
 .review-detail summary.check { color: var(--text) }
 .review-detail summary.error, .review-detail summary.unavailable { color: var(--danger) }
+.review-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
+.review-actions button { border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; font-size: 12px; color: var(--primary) }
+.review-tools .track-actions { flex-wrap: wrap }

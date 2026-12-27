@@ -29,3 +29,20 @@ test("review queues all versions and auto only picks up new items", async () => 
   assert.deepEqual(calls, ["a", "b", "c"]);
   assert.match(summary.textContent, /通过 2 · 需复听 1 · 待审 0/);
 });
+
+test("recommend only reviewed passing takes, respecting decisions and close scores", async () => {
+  const { recommendation, needsReview } = await import("../../static/results/review.js");
+  const take = (similarity, status="pass") => ({item:{review:{speaker:{similarity},status}}});
+  const group = {selected:0, versions:[take(0.61),take(0.83),take(0.99,"error")]};
+  assert.equal(recommendation(group),1);
+  assert.equal(needsReview(group),false);
+  group.versions[0] = take(0.82);
+  assert.equal(recommendation(group),-1);
+  group.versions[0].item.decision = "error";
+  assert.equal(needsReview(group),true);
+  assert.equal(recommendation(group),1);
+  group.versions[2].item.decision = "pass";
+  assert.equal(recommendation(group),2);
+  group.versions.push({item:{}});
+  assert.equal(recommendation(group),-1);
+});

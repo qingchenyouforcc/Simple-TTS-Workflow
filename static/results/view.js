@@ -1,11 +1,11 @@
 import { showView } from "../shared/navigation.js";
-import { createReview, needsReview, showReview } from "./review.js";
+import { createReview, needsReview, showReview, recommendation, exportReport } from "./review.js";
 import { batchId, focusTrack, matches, node, replaceTracks, roleKey, roleTabs, track } from "../recordings/controls.js";
 
 const get = id => document.getElementById(id);
 const selected = group => group.versions[group.selected];
 
-export function createResults({ select, regenerateOne, regenerate, clear, retain, showToast, openLibrary, saveReviews }) {
+export function createResults({ select, applyRecommendations, regenerateOne, regenerate, clear, retain, showToast, openLibrary, saveReviews }) {
   const list = get("result-list");
   const search = get("result-search");
   const multiple = get("result-multiple");
@@ -18,11 +18,27 @@ export function createResults({ select, regenerateOne, regenerate, clear, retain
   let count = 3;
   const filter = get("review-filter");
   filter.onclick = () => { filter.ariaPressed = String(filter.ariaPressed !== "true"); draw(); };
-  const review = createReview(() => batches.flatMap(batch => batch.resultGroups), item => {
+  const groupsInWorkspace = () => batches.flatMap(batch => batch.resultGroups);
+  const review = createReview(groupsInWorkspace, refreshReview, saveReviews);
+  function refreshReview(item) {
     if (filter.ariaPressed === "true") return draw();
     const i = visible.findIndex(group => group.versions.some(v => v.item === item));
-    if (i >= 0) showReview(list.children[i], visible[i]);
-  }, saveReviews);
+    if (i >= 0) showReview(list.children[i], visible[i], decide);
+  }
+  function decide(item) {
+    refreshReview(item);
+    saveReviews();
+    review();
+  }
+  get("review-export").onclick = () => exportReport(groupsInWorkspace());
+  get("review-apply").onclick = () => {
+    const choices = visible.map(group => [group, recommendation(group)])
+      .filter(([g,i]) => i >= 0 && g.selected !== i && !g.manualSelection && selected(g).item.decision !== "pass");
+    if (!choices.length) return showToast("当前列表没有可替换的推荐版本");
+    if (confirm("将当前列表中的 " + choices.length + " 句切换到推荐版本，保留全部录音和人工选择。")) {
+      applyRecommendations(choices);
+    }
+  };
 
   function row(group) {
     const { item, analysis } = selected(group);
@@ -64,7 +80,7 @@ export function createResults({ select, regenerateOne, regenerate, clear, retain
     jump.onclick = () => openLibrary(batchId(item), roleKey(item.role), item.url);
     tools.append(retry, jump);
     card.append(tools);
-    showReview(card, group);
+    showReview(card, group, decide);
     return card;
   }
 
@@ -143,6 +159,7 @@ export function createResults({ select, regenerateOne, regenerate, clear, retain
     },
     busy(value) {
       busy = value;
+      get("review-apply").disabled = busy;
       empty.hidden = busy || Boolean(visible.length);
       for (const control of [...actions, ...list.querySelectorAll(".regenerate-one, .take-choices button")]) control.disabled = busy;
     },
