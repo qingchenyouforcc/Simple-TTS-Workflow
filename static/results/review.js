@@ -1,4 +1,5 @@
 import { node } from "../recordings/controls.js";
+import { createAutoRetry } from "./auto-retry.js";
 
 const labels = { pass: "通过", check: "需复听", error: "异常", unavailable: "未完成" };
 const get = id => document.getElementById(id);
@@ -48,13 +49,14 @@ export function showReview(card, group, decide) {
   });
 }
 
-export function createReview(groups, refresh, save) {
+export function createReview(groups, refresh, save, retryOptions) {
   const auto = get("review-auto");
   const run = get("review-run");
   const summary = get("review-summary");
   const items = () => groups().flatMap(group => group.versions.map(v => v.item));
+  const retry = createAutoRetry(retryOptions, start, recommendation);
+  const queue = new Set();
   let running = false;
-  let stopped = false;
   try { auto.ariaPressed = String(localStorage.getItem("auto-review") === "true"); }
   catch { auto.ariaPressed = "false"; }
 
@@ -64,40 +66,61 @@ export function createReview(groups, refresh, save) {
     const count = done.filter(pending).length;
     run.disabled = !running && !all.length;
     run.textContent = running ? "停止初审" : "初审全部版本";
-    summary.textContent = (running ? "CPU 初审中 · " : "") + (done.length || running
+    summary.textContent = (running ? (retry.active ? "自动处理中 · " : "CPU 初审中 · ") : "") + (done.length || running
       ? "全部版本 · 通过 " + (done.length - count) + " · 需复听 " + count + " · 待审 " + (all.length - done.length)
       : "本机 CPU 识别及音色匹配 · 首次下载约 267 MB");
+  }
+
+  function pendingItem() {
+    for (const group of groups()) {
+      const checkNew = auto.ariaPressed === "true" || retry.includes(group);
+      const version = group.versions.find(({item}) => queue.has(item) || (checkNew && !item.review));
+      if (version) return version.item;
+    }
   }
 
   async function start(force = false) {
     if (running) return;
     running = true;
-    stopped = false;
+    if (force) items().forEach(item => queue.add(item));
     update();
-    const queue = new Set(force ? items() : []);
     const sources = new Set();
-    while (!stopped) {
-      const item = items().find(i => queue.has(i) || (!i.review && auto.ariaPressed === "true"));
-      if (!item) break;
-      queue.delete(item);
-      sources.add(groups()[0]?.agentId);
-      try {
-        const response = await fetch("/api/results/review", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({candidate_id: item.candidate_id, text: item.text}),
-        });
-        if (!response.ok) throw new Error();
-        item.review = await response.json();
-      } catch {
-        item.review = {status: "unavailable", issues: ["请求失败，请重试"]};
+    try {
+      while (true) {
+        const item = pendingItem();
+        if (!item) {
+          const target = retry.next(groups());
+          if (!target) break;
+          await retry.generate(target);
+          continue;
+        }
+        queue.delete(item);
+        const source = groups()[0]?.agentId;
+        sources.add(source);
+        try {
+          const response = await fetch("/api/results/review", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({candidate_id: item.candidate_id, text: item.text}),
+          });
+          if (!response.ok) throw new Error();
+          item.review = await response.json();
+        } catch {
+          item.review = {status: "unavailable", issues: ["请求失败，请重试"]};
+        }
+        if (groups()[0]?.agentId !== source) continue;
+        refresh(item);
+        update();
+        if (item.review.status === "unavailable") {
+          if (retry.active) retry.stop("初审未完成，已停止自动重生成。请检查初审详情后重试。");
+          break;
+        }
       }
-      refresh(item);
+    } finally {
+      queue.clear();
+      running = false;
       update();
-      if (item.review.status === "unavailable") break;
+      if (sources.size) save(sources);
     }
-    running = false;
-    update();
-    save(sources);
   }
 
   function setAuto(enabled) {
@@ -108,17 +131,20 @@ export function createReview(groups, refresh, save) {
   auto.onclick = () => {
     setAuto(auto.ariaPressed !== "true");
     if (auto.ariaPressed === "true") return start();
-    stopped = true;
+    if (!retry.active) queue.clear();
   };
   run.onclick = () => {
     if (!running) return start(true);
-    stopped = true;
+    queue.clear();
+    if (retry.active) retry.stop();
     setAuto(false);
   };
-  return () => {
+  function render() {
     update();
-    if (auto.ariaPressed === "true" && items().some(i => !i.review)) start();
-  };
+    if (!running && (retry.active || pendingItem())) return start();
+  }
+  render.stopRetry = () => retry.stop();
+  return render;
 }
 export function recommendation(group) {
   const versions = group.versions;

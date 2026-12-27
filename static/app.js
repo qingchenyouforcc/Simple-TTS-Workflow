@@ -62,6 +62,7 @@ const results = createResults({
   openLibrary: library.open,
   select: generation.select,
   applyRecommendations: generation.applyRecommendations,
+  regenerateOnce: generation.regenerateOnce,
   regenerateOne: generation.regenerateOne,
   regenerate: generation.retryBatch,
   retain: generation.retainSelectedCandidates,

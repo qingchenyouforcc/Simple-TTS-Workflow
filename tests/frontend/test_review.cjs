@@ -4,7 +4,8 @@ const assert = require("node:assert/strict");
 test("review queues all versions and auto only picks up new items", async () => {
   const { createReview, needsReview } = await import("../../static/results/review.js");
   const auto = {}, run = {}, summary = {};
-  const controls = {"review-auto": auto, "review-run": run, "review-summary": summary};
+  const controls = {"review-auto": auto, "review-run": run, "review-summary": summary,
+    "retry-auto": {}, "retry-limit": {}, "retry-status": {}};
   global.document = { getElementById: id => controls[id] };
   global.localStorage = { getItem: () => null, setItem: () => {} };
   const calls = [];
@@ -16,7 +17,7 @@ test("review queues all versions and auto only picks up new items", async () => 
   };
   const version = candidate_id => ({item: {candidate_id, text: "Hi"}});
   const group = {versions: [version("a"), version("b")]};
-  const render = createReview(() => [group], () => {}, () => {});
+  const render = createReview(() => [group], () => {}, () => {}, {});
   render();
   assert.deepEqual(calls, []);
   await run.onclick();

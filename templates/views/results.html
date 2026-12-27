@@ -27,11 +27,21 @@
       <div class="track-actions">
         <button id="review-auto" aria-pressed="false">自动初审</button>
         <button id="review-run">初审全部版本</button>
+        <div class="retry-controls">
+          <button id="retry-auto" aria-pressed="false" title="按当前筛选自动初审，每次补录一个版本，通过即停。保留原录音和手选版本。">自动重生成</button>
+          <select id="retry-limit" aria-label="每句自动重生成次数上限">
+            <option value="1">每句最多 1 次</option>
+            <option value="2">每句最多 2 次</option>
+            <option value="3" selected>每句最多 3 次</option>
+            <option value="5">每句最多 5 次</option>
+          </select>
+        </div>
         <button id="review-filter" aria-pressed="false">仅需复听</button>
         <button id="review-apply">采用推荐版本</button>
         <button id="review-export">导出初审报告</button>
       </div>
       <span id="review-summary" role="status"></span>
+      <span id="retry-status" role="status"></span>
     </div>
     <div class="generation-progress" role="progressbar" hidden></div>
     <div id="message" hidden></div>

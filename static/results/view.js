@@ -5,7 +5,7 @@ import { batchId, focusTrack, matches, node, replaceTracks, roleKey, roleTabs, t
 const get = id => document.getElementById(id);
 const selected = group => group.versions[group.selected];
 
-export function createResults({ select, applyRecommendations, regenerateOne, regenerate, clear, retain, showToast, openLibrary, saveReviews }) {
+export function createResults({ select, applyRecommendations, regenerateOnce, regenerateOne, regenerate, clear, retain, showToast, openLibrary, saveReviews }) {
   const list = get("result-list");
   const search = get("result-search");
   const multiple = get("result-multiple");
@@ -19,7 +19,21 @@ export function createResults({ select, applyRecommendations, regenerateOne, reg
   const filter = get("review-filter");
   filter.onclick = () => { filter.ariaPressed = String(filter.ariaPressed !== "true"); draw(); };
   const groupsInWorkspace = () => batches.flatMap(batch => batch.resultGroups);
-  const review = createReview(groupsInWorkspace, refreshReview, saveReviews);
+  const review = createReview(groupsInWorkspace, refreshReview, saveReviews, {
+    busy: () => busy, regenerateOnce, applyRecommendations,
+    captureScope() {
+      const role = tabs.value;
+      const query = search.value.trim().toLowerCase();
+      const multi = multiple.ariaPressed === "true";
+      const name = !role ? "全部角色" : role === "plain" ? "未分角色" : role.slice(5);
+      return {
+        label: [name, multi && "仅多版本", query && "搜索「" + query + "」"].filter(Boolean).join(" · "),
+        matches: group => (!role || roleKey(group.role) === role)
+          && (!multi || group.versions.length > 1)
+          && (!query || group.versions.some(version => matches(version.item, query))),
+      };
+    },
+  });
   function refreshReview(item) {
     if (filter.ariaPressed === "true") return draw();
     const i = visible.findIndex(group => group.versions.some(v => v.item === item));
@@ -173,13 +187,18 @@ export function createResults({ select, applyRecommendations, regenerateOne, reg
       focusTrack(list.children[visible.indexOf(group)]);
     },
     render(next, changedGroup, append) {
-      if (batches[0]?.agentId !== next[0]?.agentId) resetFilters();
+      if (batches[0]?.agentId !== next[0]?.agentId) {
+        review.stopRetry();
+        resetFilters();
+      }
       batches = next;
       draw(changedGroup, append);
       review();
     },
     busy(value) {
       busy = value;
+      // New takes are rendered before the generation lock is released.
+      if (!busy) queueMicrotask(review);
       get("review-apply").disabled = busy;
       empty.hidden = busy || Boolean(visible.length);
       for (const control of [...actions, ...list.querySelectorAll(".regenerate-one, .take-choices button")]) control.disabled = busy;
