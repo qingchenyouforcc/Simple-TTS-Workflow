@@ -42,7 +42,9 @@ V2 预设单独保存在 `.local-state/gpt-sovits-v2-presets/` 中。工作台�
 
 ## 本地配置格式
 
-新建的角色、音色和 V2 预设统一使用 UTF-8 JSON，每个文件保存一个对象。顶层的 `schema_version` 为整数 `1`，`kind` 标识记录类型。可用 [JSON Schema](profile.schema.json) 检查文件结构。跨机器分享请使用「设置 → 导出整合包」，`.ttspack` 使用 ZIP 格式，包内的 `manifest.json` 使用独立的包版本标记 `SimpleTTSWorkflow/1`。
+新建的角色、音色和 V2 预设统一使用 UTF-8 JSON，每个文件保存一个对象。顶层的 `schema_version` 为整数 `1`，`kind` 标识记录类型。可用 [JSON Schema](profile.schema.json) 检查文件结构。跨机器分享请使用「设置 → 导出整合包」。`.ttspack` 使用 ZIP 格式，不含权重时沿用 `SimpleTTSWorkflow/1`，含权重时使用 `SimpleTTSWorkflow/2`。
+
+设置页默认携带已选角色和 V2 预设的自定义权重。直接调用 `POST /api/packages/export` 时，在 JSON 中显式传入 `include_weights: true` 才会包含权重。清单中的 `weights` 将 `gpt_weights` 和 `sovits_weights` 映射到包内的 `.ckpt` 和 `.pth`，不会写入原机器的模型路径。导入预览返回文件类型和字节数，确认后保存到 `.local-state/pack-weights/`，角色与预设自动关联。旧包缺失的模型需要在原机器上重新打包。
 
 ### 角色
 
