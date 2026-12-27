@@ -1,4 +1,4 @@
-Simple TTS Workflow 1.1.0   |   Windows x64
+Simple TTS Workflow 1.2.0   |   Windows x64
 
 1. 完整解压到可写的短路径（例如 D:\SimpleTTS），不要直接在压缩包里运行。
 2. 双击「一键启动.bat」。浏览器未打开时访问 http://127.0.0.1:8000 。
@@ -6,6 +6,10 @@ Simple TTS Workflow 1.1.0   |   Windows x64
 4. 首次生成会联网下载数 GB 的推理依赖及所选模型，请保持窗口开启。
    下载失败时检查网络和磁盘空间，在界面重新生成即可重试。
 5. 按 Ctrl+C 停止服务。重新打开时继续使用同一个目录和浏览器。
+
+Agent 自动配音可通过 skills\simpletts-agent 使用。启动工作台后在本目录运行
+runtime\python.exe skills\simpletts-agent\scripts\studio.py catalog
+查看已保存的角色和音色。安装与调用方式请看 README.md 和 docs\agent-api.md。
 
 无需另装 Python 或 uv。推荐 NVIDIA 显卡、支持 CUDA 13 的驱动及 Vulkan 环境。
 建议为推理依赖、模型和缓存至少预留 20 GB，实际用量取决于使用的模式。

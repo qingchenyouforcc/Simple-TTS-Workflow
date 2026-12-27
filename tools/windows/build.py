@@ -20,6 +20,13 @@ typing-inspection uvicorn
 """.split()
 
 
+def checksum(target):
+    with target.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    target.with_suffix(".zip.sha256").write_text(f"{digest}  {target.name}\n", encoding="ascii")
+    print(target, digest)
+
+
 def build():
     if sys.platform != "win32" or platform.machine() != "AMD64" or sys.version_info[:2] != (3, 12):
         raise SystemExit("Use Windows x64 and Python 3.12")
@@ -51,7 +58,7 @@ def build():
                         archive.write(path, f"{name}/{destination}/{relative.as_posix()}")
 
             tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "static", "templates",
-                                                "simplettsworkflow", "docs"], cwd=ROOT)
+                                                "simplettsworkflow", "docs", "skills/simpletts-agent"], cwd=ROOT)
             for path in tracked.decode().strip("\0").split("\0"):
                 archive.write(ROOT / path, f"{name}/{path}")
             for path in ("main.py", "pyproject.toml", "uv.lock", "README.md", "一键启动.bat"):
@@ -66,10 +73,13 @@ def build():
             add_tree(tools / f"uv-{UV}.dist-info/licenses", "runtime/uv-licenses")
             archive.writestr(f"{name}/runtime/bundled.txt", "\n".join(BUNDLED))
             archive.write(ROOT / "tools/windows/start.txt", f"{name}/使用说明.txt")
-    with target.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    target.with_suffix(".zip.sha256").write_text(f"{digest}  {target.name}\n", encoding="ascii")
-    print(target, digest)
+    checksum(target)
+    skill = DIST / f"simpletts-agent-{project['version']}.zip"
+    with ZipFile(skill, "w", ZIP_DEFLATED) as archive:
+        for path in tracked.decode().strip("\0").split("\0"):
+            if path.startswith("skills/simpletts-agent/"):
+                archive.write(ROOT / path, path.removeprefix("skills/"))
+    checksum(skill)
 
 
 if __name__ == "__main__":

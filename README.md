@@ -4,16 +4,16 @@
 
 一款在本机运行的多角色配音工作室。为每个角色选好音色和表演方式，一次生成整段对白。哪句不满意，就单独重录，再逐版试听挑选。也可以让 Agent 提交脚本，在浏览器里核对台词、跟踪进度和试听成品。
 
-**[下载 Windows x64 便携版 v1.1.0](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.1.0/SimpleTTS-1.1.0-windows-x64.zip)** · [发布说明](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/tag/v1.1.0) · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.1.0/SimpleTTS-1.1.0-windows-x64.zip.sha256)
+**[下载 Windows x64 便携版 v1.2.0](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.2.0/SimpleTTS-1.2.0-windows-x64.zip)** · [发布说明](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/tag/v1.2.0) · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.2.0/SimpleTTS-1.2.0-windows-x64.zip.sha256)
 
 > [!TIP]
-> 要使用 **Agent 自动配音** 或在 **设置** 中导入导出 `.ttspack` 整合包，请[从 main 分支源码运行](#从源码运行)。上方的 v1.1.0 便携版可在「角色」页导出 ZIP 角色包，新版可以直接导入。
+> v1.2.0 已内置 Agent 自动配音、整合包迁移、录音匹配音色和多版本初审。已安装本版工作台的用户也可以[单独下载 Agent Skill](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.2.0/simpletts-agent-1.2.0.zip)。
 
 [快速启动](#快速启动) · [旧版升级](#旧版升级) · [Agent 自动配音](#agent-自动配音) · [多角色配音](#多角色配音) · [模式选择](#选择配音模式) · [整合包迁移](#用整合包迁移角色和音色) · [试听与导出](#试听与导出) · [数据与备份](#数据与备份) · [从源码运行](#从源码运行)
 
 ## 快速启动
 
-Windows x64 便携版已内置 Python 和 uv。在发布页选择 **SimpleTTS-1.1.0-windows-x64.zip**，跳过 GitHub 自动生成的 Source code 源码包。
+Windows x64 便携版已内置 Python 和 uv。在发布页选择 **SimpleTTS-1.2.0-windows-x64.zip**，跳过 GitHub 自动生成的 Source code 源码包。
 
 1. 完整解压到可写目录，例如 `D:\SimpleTTS`，双击 **一键启动.bat**。
 2. 浏览器会自动打开 [配音工作台](http://127.0.0.1:8000)。运行期间保留终端窗口，按 `Ctrl+C` 可停止服务。
@@ -35,6 +35,23 @@ Windows x64 便携版已内置 Python 和 uv。在发布页选择 **SimpleTTS-1.
 旧草稿首次关联同名本地角色时会提示确认。确认后同步配音设置，保留原台词和候选录音。取消即可保留原设置。
 
 ## Agent 自动配音
+
+### 用 Codex Skill 配音
+
+把 [skills/simpletts-agent](skills/simpletts-agent/SKILL.md) 整个文件夹复制到 `~/.codex/skills/`，确认目录为 `~/.codex/skills/simpletts-agent/SKILL.md`。独立 Skill ZIP 直接解压到同一位置即可。重新启动 Codex 并打开工作台，在新会话中试试：
+
+> 用 $simpletts-agent 查看本机有哪些角色，把这段对白同步到 Agent 页，先保留为草稿。
+
+也可以直接在便携版根目录运行下面的命令。先查看本机目录，再把示例角色名换成实际名称。`lines.txt` 是 UTF-8 文本，每个非空行一句。
+
+```powershell
+.\runtime\python.exe skills/simpletts-agent/scripts/studio.py catalog
+.\runtime\python.exe skills/simpletts-agent/scripts/studio.py draft lines.txt --character 旁白
+```
+
+将 `draft` 换成 `run` 即可直接生成并等待 WAV 和 ZIP 链接。已有草稿请用 `start 任务ID` 启动，等待超时用 `wait 任务ID` 续查。
+
+### 直接调用本机 API
 
 在「角色」页保存至少一个可用角色，打开顶部 **Agent** 页。在同一台电脑的 PowerShell 中运行下面的示例，页面会自动显示一份**待确认草稿**。示例使用角色列表中的第一个角色，运行前请将端口改成工作台地址栏里的端口。
 
@@ -58,7 +75,7 @@ Invoke-RestMethod "$api/jobs" -Method Post -Headers $headers -ContentType 'appli
 
 任务在本机服务中执行，关闭浏览器后仍会继续，手动工作区的草稿保持不变。生成的音频可以逐句试听，也可以整批下载。
 
-[7 个接口与 Python 示例](docs/agent-api.md) · [本机交互文档](http://127.0.0.1:8000/docs#/Agent) · [OpenAPI 描述](http://127.0.0.1:8000/openapi.json)
+[8 个接口与 Python 示例](docs/agent-api.md) · [本机交互文档](http://127.0.0.1:8000/docs#/Agent) · [OpenAPI 描述](http://127.0.0.1:8000/openapi.json)
 
 ## 多角色配音
 
