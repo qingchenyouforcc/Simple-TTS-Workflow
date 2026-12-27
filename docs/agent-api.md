@@ -13,6 +13,7 @@
 | POST | `/jobs` | 返回 202 和任务详情。默认直接排队，传 `start: false` 创建待确认草稿 |
 | GET | `/jobs` | 返回 `jobs` 摘要数组，新任务在前 |
 | GET | `/jobs/{job_id}` | 获取任务详情、进度、已生成的音频和 ZIP 下载地址 |
+| GET | `/jobs/{job_id}/wait?timeout=20` | 等待结束。超时返回进度摘要，结束或草稿返回完整详情 |
 | POST | `/jobs/{job_id}/start` | 启动草稿，返回 202。无需请求体 |
 | POST | `/jobs/{job_id}/cancel` | 取消草稿、排队任务或请求在当前分段后停止。无需请求体 |
 
@@ -20,14 +21,25 @@
 
 ## 给 Agent 的调用步骤
 
+可直接使用随附的 [simpletts-agent Skill](../skills/simpletts-agent/SKILL.md)。它使用 Python 标准库，自动加请求头、生成请求 ID、等待任务并补全下载地址。以下命令在项目根目录执行，单人纯文本每个非空行一句，角色名请替换为本机保存的名称。
+
+```powershell
+python skills/simpletts-agent/scripts/studio.py catalog
+python skills/simpletts-agent/scripts/studio.py draft lines.txt --character 旁白
+```
+
+用 `run script.json` 直接生成多角色脚本，或用 `start 任务ID` 启动已有草稿。两者默认等待 300 秒，`--timeout 0` 立即返回。超时退出码为 2，使用 `wait 任务ID` 续查。命令行的端口参数放在子命令前，例如 `studio.py --port 8001 catalog`。便携版可用 `.\runtime\python.exe` 执行。
+
+直接调用 HTTP 接口时按以下步骤操作。
+
 1. 查询 `/catalog`，只使用返回的角色或预设。优先用角色 ID，避免角色改名后引用错误。用户只要检查脚本时调用 `/validate`，希望页面显示待确认脚本时用 `start: false`。
 2. 一次提交整段对白，为这次提交分配一个唯一的 `request_id`。保存返回的 `id`。网络超时后使用相同正文和相同 `request_id` 重试。任务记录仍在时相同请求返回原任务，更换正文需换 ID。
-3. 自动配音时将 `start` 设为 `true`，或对已确认的草稿单独调用 `/start`。每 1–3 秒查询一次任务详情，直到状态为 `completed`、`failed` 或 `cancelled`。不要用重复提交来查进度。
+3. 自动配音时将 `start` 设为 `true`，或对已确认的草稿单独调用 `/start`。提交已校验脚本，无需额外调用 `/validate`。对 queued、running、cancelling 调用 `GET /jobs/{job_id}/wait`，默认等待 20 秒，timeout 单位为秒，大于 0 且不超过 30。HTTP 客户端超时应比它长。任务仍在执行时返回 200 摘要，省略 lines、items、archive_url，按需继续等待。草稿立即返回，运行结束后返回 completed、failed 或 cancelled 详情。中途要试听时用普通详情接口。
 4. 按 `items[].index` 匹配原台词，给 `items[].url` 或 `archive_url` 拼上服务地址即可下载 WAV 或整批 ZIP。需要自动初审时，可把 `candidate_id` 和 `text` 传给已有的 `POST /api/results/review`。失败时读取 `error`，保留已完成的音频，只重提未完成的台词。
 
 ## Python 示例
 
-使用标准库即可运行。示例会校验并创建草稿。将 `start` 改为 `True` 可直接生成并等待结果。
+使用标准库即可运行。示例会创建草稿。将 `start` 改为 `True` 可直接生成并等待结果。
 
 ```python
 import json
@@ -57,14 +69,16 @@ script = {
         {"character": roles[-1]["id"], "text": "收到，信号清晰。"},
     ],
 }
-print(call("/validate", script))
+print("request_id", script["request_id"], flush=True)
 job = call("/jobs", script)
 path = "/jobs/" + job["id"]
 print(job["id"], job["status"])
 # 草稿也可以由用户在界面中启动，或在确认后调用 call(path + "/start", method="POST")
+deadline = time.monotonic() + 300
 while job["status"] in {"queued", "running", "cancelling"}:
-    time.sleep(1)
-    job = call(path)
+    if time.monotonic() >= deadline:
+        raise SystemExit("等待超时，任务仍在运行，请用任务 ID 续查")
+    job = call(path + "/wait")
     print(job["status"], job["stage"], job["completed"], "/", job["total"])
 for item in job["items"]:
     print(item["index"], item["role"], origin + item["url"])

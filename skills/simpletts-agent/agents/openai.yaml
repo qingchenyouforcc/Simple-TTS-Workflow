@@ -1,0 +1,4 @@
+interface:
+  display_name: "Simple TTS 配音助手"
+  short_description: "通过本机工作台提交多角色配音、同步草稿、跟踪进度并获取录音"
+  default_prompt: "用 $simpletts-agent 查看可用角色，把这段对白同步到工作台，先保留为待确认草稿。"
