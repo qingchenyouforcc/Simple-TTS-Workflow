@@ -2,11 +2,23 @@
 <dialog id="package-dialog" aria-labelledby="package-title">
   <h2 id="package-title"></h2>
   <p id="package-hint"></p>
-  <label id="package-all"><input type="checkbox"> 全选</label>
+  <div id="package-tools" hidden>
+    <input id="package-search" type="search" placeholder="搜索角色、音色或预设" aria-label="搜索角色、音色或预设">
+    <label id="package-all"><input type="checkbox"><span>全选</span></label>
+    <button type="button" id="package-only" aria-pressed="false">仅看已选</button>
+    <button type="button" id="package-clear">清空</button>
+  </div>
   <div id="package-list"></div>
+  <p id="package-empty" hidden>没有匹配的内容</p>
+  <label id="package-weights" hidden>
+    <input type="checkbox" checked>
+    <span>携带 GPT-SoVITS V2 自定义权重 <small></small></span>
+  </label>
   <p id="package-note"></p>
+  <progress id="package-progress" aria-label="整合包下载进度" hidden></progress>
   <p id="package-error" role="alert" hidden></p>
   <footer>
+    <span id="package-summary" role="status"></span>
     <button id="package-cancel" class="secondary-button">取消</button>
     <button id="package-confirm" class="primary-button"></button>
   </footer>
