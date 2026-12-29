@@ -10,10 +10,6 @@ class Take(BaseModel):
     candidate_id: str = Field(min_length=1, max_length=2048)
 
 
-class ReviewRequest(Take):
-    text: str = Field(min_length=1, max_length=4000)
-
-
 class CandidateSelection(BaseModel):
     selected: str
     discard: list[str] = Field(default_factory=list, max_length=1000)
@@ -39,16 +35,6 @@ def result_router(runner, assets, check_local):
                 return runner.payload(runner.run(job, batch))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
-
-    @router.post("/review")
-    def review_candidate(request: ReviewRequest):
-        try:
-            path = runner.store().resolve(request.candidate_id)
-        except (ValueError, TypeError) as exc:
-            raise HTTPException(400, "无效的音频版本") from exc
-        runner.prepare()
-        from .review import review
-        return review(path, request.text)
 
     @router.post("/retain")
     def retain_candidates(request: RetainCandidatesRequest):

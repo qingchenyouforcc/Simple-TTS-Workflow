@@ -1,5 +1,5 @@
 """CPU speaker comparison. Never persist embeddings or accept client-supplied paths."""
-from functools import cache
+from functools import cache, lru_cache
 import hashlib
 import json
 import logging
@@ -91,6 +91,29 @@ def reference_for(path):
     return None
 
 
+@lru_cache(maxsize=32)
+def _reference_embedding(path, size, modified_ns):
+    # Metadata is part of the key. Never cache user queries or candidate audio.
+    return embedding(path)
+
+
+def reference_embedding(path):
+    stat = path.stat()
+    return _reference_embedding(path, stat.st_size, stat.st_mtime_ns)
+
+
+def rank_references(query, references):
+    matches = []
+    for name, path in references:
+        try:
+            vector = reference_embedding(path)
+            if vector is not None:
+                matches.append(dict(name=name, similarity=round(float(query @ vector), 3)))
+        except Exception:
+            logging.getLogger(__name__).warning("Skipped unreadable preset %s", name)
+    return sorted(matches, key=lambda m: -m["similarity"])
+
+
 def match_take(path, category):
     if category in ("语气词", "笑声"):
         return {"note": "短语气或笑声不评音色"}
@@ -101,7 +124,7 @@ def match_take(path, category):
         candidate = embedding(path)
         if candidate is None:
             return {"note": "有效语音不足 1.2 秒或无法提取音色"}
-        original = embedding(ref)
+        original = reference_embedding(ref)
         if original is None:
             return {"note": "参考音频过短或无法提取音色"}
         return {"similarity": round(float(candidate @ original), 3)}

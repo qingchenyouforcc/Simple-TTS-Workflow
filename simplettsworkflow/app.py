@@ -21,6 +21,7 @@ from .outputs.routes import output_router
 from .generation.progress import lookup, tracking
 from .generation.execution import GenerationRunner
 from .generation.routes import result_router
+from .review.routes import review_router
 from .presets.assets import registered_assets
 from .generation.candidates import CandidateStore
 from .presets import sovits as sovits_presets
@@ -300,30 +301,10 @@ async def generate(
     return JSONResponse(runner.payload(result, grouped=role_output is not None))
 
 
-@app.post("/api/voice-presets/match")
-def match_presets(request: Request, audio: UploadFile = File(...)):
-    _check_local_picker(request)
-    if not audio.size or audio.size > 64 * 1024 * 1024:
-        raise HTTPException(400, "请选择 64 MB 内的录音。")
-    prepare_engines()
-    from .generation.speaker import embedding
-    try:
-        query = embedding(audio.file)
-    except Exception as exc:
-        raise HTTPException(400, "无法匹配，请检查音频格式和 CAM++ 模型。") from exc
-    if query is None:
-        raise HTTPException(400, "有效语音不足，请选择更长的单人录音。")
-    matches = []
-    for voice in load_voice_presets(ROLE_DIR):
-        try:
-            vector = embedding(voice.audio_path)
-            if vector is not None:
-                matches.append(dict(name=voice.name, similarity=round(float(query @ vector), 3)))
-        except Exception:
-            logger.warning("Skipped unreadable preset %s", voice.name)
-    return sorted(matches, key=lambda m: -m["similarity"])
-
-
+app.include_router(review_router(
+    resolve=lambda token: candidate_store.resolve(token), prepare=prepare_engines,
+    voices=lambda: load_voice_presets(ROLE_DIR), check_local=_check_local_picker,
+))
 app.include_router(result_router(
     runner, lambda: registered_assets(CHARACTER_DB, ROLE_DIR, SOVITS_PRESET_DIR), _check_local_picker,
 ))
