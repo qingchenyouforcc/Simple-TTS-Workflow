@@ -145,7 +145,8 @@ class QwenTTSService:
         # request while the library initializes the model.
         model_path = resolve_huggingface_model(self.voxcpm_model_id)
         load_denoiser = _env_bool("VOXCPM_LOAD_DENOISER", False)
-        optimize = _env_bool("VOXCPM_OPTIMIZE", True) and _vox_compile_available()
+        allow_compile = _env_bool("VOXCPM_OPTIMIZE", True)
+        optimize = allow_compile and _vox_compile_available()
         load_started_at = time.perf_counter()
         logger.info(
             "Loading VoxCPM2 model: model=%s local_path=%s load_denoiser=%s optimize=%s",
@@ -166,6 +167,11 @@ class QwenTTSService:
             from .vox_reference import install_reference_cache
 
             install_reference_cache(model.tts_model)
+        # Never nest a manual graph around a torch.compile estimator.
+        if not optimize and _env_bool("VOXCPM_CUDA_GRAPH", allow_compile):
+            from .vox_graph import install_solver_graph
+
+            install_solver_graph(model.tts_model)
         self._voxcpm_model = model
         logger.info(
             "VoxCPM2 model loaded: model=%s elapsed=%.2fs",
