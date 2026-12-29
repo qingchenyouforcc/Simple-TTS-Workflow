@@ -253,6 +253,7 @@ uv run python main.py
 | --- | --- | --- |
 | `VOXCPM_MODEL` | `openbmb/VoxCPM2` | VoxCPM2 模型 ID 或本地目录 |
 | `VOXCPM_OPTIMIZE` | `true` | 允许 VoxCPM2 启用 `torch.compile`。缺少 CUDA、Triton 或禁用编译时跳过编译预热 |
+| `VOXCPM_CUDA_GRAPH` | 跟随 `VOXCPM_OPTIMIZE` | 未启用 `torch.compile` 时，允许 VoxCPM2 为局部流匹配求解器建立 CUDA Graph。设为 `0` 关闭 |
 | `VOXCPM_REFERENCE_CACHE` | `true` | 加速读取并复用 VoxCPM2 参考音频特征。设为 `false` 可恢复原版读取和编码流程 |
 | `VOXCPM_LOAD_DENOISER` | `false` | 是否加载 VoxCPM2 denoiser |
 | `QWEN_TTS_MODEL` | Qwen3-TTS Base 1.7B | Base 模型 ID 或本地目录 |
@@ -261,6 +262,10 @@ uv run python main.py
 | `QWEN_TTS_FLASH_ATTENTION` | `1` | 设为 `0` 禁用 FlashAttention；仅在已安装 `flash_attn` 时启用 |
 
 当前锁定的 `voxcpm 2.0.2` 不接受 `device` 参数。即使设置 `VOXCPM_DEVICE`，程序也只会记录警告并忽略它。
+
+工作台、Agent 和单句重录使用同一个固定推理线程。局部计算图仅用于 `voxcpm 2.0.2`、PyTorch 2.10.0 和 CUDA BF16 的标准 VoxCPM2 模型，限单条输入、10 步、CFG 2.0。其他设置按原路径执行，不会改写请求参数。随机噪声在图外生成，每次求解后会复制输出，避免下一个语音块覆盖前一个。每个模型仅保留一张图，重启后重新校验。
+
+前两次符合条件的求解会分别运行原版和计算图，逐元素比较后使用原版结果。若发现数值差异或捕获、重放遇到可恢复的运行时错误，当前模型会停用该图，沿用同一份噪声继续原版求解。原版自身的错误仍会报告。要单独测试局部加速，可在启动前设 `VOXCPM_OPTIMIZE=0`、`VOXCPM_CUDA_GRAPH=1`。两项都设为 `0` 可关闭两种加速。
 
 参考特征缓存适用于 `voxcpm 2.0.2` 配合 `librosa 0.11.0`，支持不超过 32 MiB 且不超过 120 秒的 WAV、FLAC 和 MP3。每个模型在内存中最多保留 32 份 CPU 特征，按文件内容和左右补齐方向区分。更换录音会重新编码，重启后缓存清空。
 

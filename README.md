@@ -9,7 +9,7 @@
 > [!TIP]
 > v1.4.0 改进[音频初审与自动补录](#本地音频初审)，支持独立试听、采用并锁定版本，加快 Windows 启动和 VoxCPM2 重复配音。已安装本版工作台的用户也可以[单独下载 Agent Skill](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.4.0/simpletts-agent-1.4.0.zip)。
 
-[快速启动](#快速启动) · [旧版升级](#旧版升级) · [Agent 自动配音](#agent-自动配音) · [多角色配音](#多角色配音) · [模式选择](#选择配音模式) · [整合包迁移](#用整合包迁移角色和音色) · [试听与导出](#试听与导出) · [数据与备份](#数据与备份) · [从源码运行](#从源码运行)
+[快速启动](#快速启动) · [旧版升级](#旧版升级) · [Agent 自动配音](#agent-自动配音) · [多角色配音](#多角色配音) · [模式选择](#选择配音模式) · [整合包迁移](#用整合包迁移角色和音色) · [试听与导出](#试听与导出) · [数据与备份](#数据与备份) · [从源码运行](#从源码运行) · [推理加速](#voxcpm2-推理加速)
 
 ## 快速启动
 
@@ -233,6 +233,23 @@ uv sync --locked
 uv run python main.py
 ```
 
+### VoxCPM2 推理加速
+
+当前源码支持局部 CUDA Graph 加速，已发布的 v1.4.0 便携包尚未包含这项改动。使用 NVIDIA 显卡时，保持默认 **10 步、CFG 2.0** 即可自动尝试，无需另装 Triton。适用于语音设计、可控克隆、高保真克隆和情景配音的合成阶段。
+
+首次运行会额外准备计算图，并用前两次求解的原版结果逐元素校验。看到启动窗口输出 `VoxCPM2 CUDA Graph verified and enabled` 后，后续语音块会复用计算图。每次仍用新的输入执行全部运算，采样、降噪和异常重试保持原样。连续配音收益更明显，单句首次生成可能略慢。
+
+本机 RTX 4080 Laptop 的六组中英文热态测试中，合成 17.28 秒音频耗时从 20.91 秒降至 10.07 秒，固定种子下六组波形均与原版逐采样点一致。计时不含加载模型、建图、情绪分析、写盘和初审，耗时随设备和负载变化。
+
+修改步数或 CFG 后，该次自动使用原求解器。校验不一致或建图失败时，当前模型会停用计算图。已启用 `torch.compile` 时优先沿用编译路径。需要手动关闭局部加速时，停止工作台，在 PowerShell 中执行：
+
+```powershell
+$env:VOXCPM_CUDA_GRAPH = "0"
+uv run python main.py
+```
+
+在同一窗口执行 `Remove-Item Env:VOXCPM_CUDA_GRAPH` 并重启即可恢复默认设置。[查看启用条件与配置](docs/reference.md#模型与运行参数)
+
 ## 开发与测试
 
 后端使用 FastAPI，页面使用 Jinja 模板和原生 JavaScript 模块，无需前端构建。前端测试使用 Node.js 24。以下测试使用模拟模型，无需下载推理权重。
@@ -240,6 +257,13 @@ uv run python main.py
 ```powershell
 uv run pytest
 node --test tests/frontend/*.cjs
+```
+
+如本机已有 VoxCPM2 权重和可用的 CUDA 显卡，可额外运行真实模型对照测试。测试离线加载模型，对比语音设计与两种克隆模式的完整波形和 CUDA 随机状态。
+
+```powershell
+$env:SIMPLETTS_TEST_VOX_CUDA = "1"
+uv run pytest -q tests/backend/test_vox_graph.py
 ```
 
 [技术参考](docs/reference.md) · [本地 API 文档](http://127.0.0.1:8000/docs)
