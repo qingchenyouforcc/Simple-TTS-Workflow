@@ -1,4 +1,5 @@
 import { showView } from "../shared/navigation.js";
+import { createPreview } from "../generation/preview.js";
 import { createReview, needsReview, showReview, recommendation, exportReport } from "./review.js";
 import { batchId, focusTrack, matches, node, replaceTracks, roleKey, roleTabs, track } from "../recordings/controls.js";
 
@@ -7,6 +8,7 @@ const selected = group => group.versions[group.selected];
 
 export function createResults({ select, applyRecommendations, regenerateOnce, regenerateOne, regenerate, clear, retain, showToast, openLibrary, saveReviews }) {
   const list = get("result-list");
+  const preview = createPreview(select);
   const search = get("result-search");
   const multiple = get("result-multiple");
   const tabs = roleTabs(get("result-roles"), draw);
@@ -35,9 +37,10 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
     },
   });
   function refreshReview(item) {
-    if (filter.ariaPressed === "true") return draw();
+    // Keep the active player when a background report does not change membership.
+    if (filter.ariaPressed === "true") draw(undefined, false, true);
     const i = visible.findIndex(group => group.versions.some(v => v.item === item));
-    if (i >= 0) showReview(list.children[i], visible[i], decide);
+    if (i >= 0) showReview(list.children[i], visible[i], decide, preview.index(visible[i]));
   }
   function decide(item) {
     refreshReview(item);
@@ -55,7 +58,8 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
   };
 
   function row(group) {
-    const { item, analysis } = selected(group);
+    const listening = preview.index(group);
+    const { item, analysis } = group.versions[listening];
     const card = track(item, group.index, showToast);
     const copy = card.querySelector(".recording-copy");
     copy.append(node("details", "", "review-detail"));
@@ -67,26 +71,35 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
       }
       copy.append(details);
     }
-    if (group.versions.length > 1) {
+    if (group.versions.length > 1 || group.manualSelection) {
       const choices = node("div", "", "take-choices");
+      choices.setAttribute("role", "group");
+      choices.setAttribute("aria-label", "试听候选版本");
       for (const [index, version] of group.versions.entries()) {
         const button = node("button", "版本 " + version.number);
-        button.setAttribute("aria-pressed", String(index === group.selected));
-        button.disabled = busy;
+        button.setAttribute("aria-pressed", String(index === listening));
+        button.title = "试听版本 " + version.number + "，不改变已选版本";
         button.onclick = () => {
-          if (index !== group.selected) select(group, index);
+          if (index !== listening) {
+            preview.listen(group, index);
+            draw(group);
+          }
           const current = list.children[visible.indexOf(group)];
           current?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
           current?.querySelector(".track-play").click();
         };
         choices.append(button);
       }
+      const adopt = node("button", preview.label(group), "take-adopt");
+      adopt.disabled = busy;
+      adopt.onclick = () => preview.apply(group);
+      choices.append(adopt);
       copy.append(choices);
     }
     const tools = node("div", "", "track-actions");
     const retry = node("button", "↻ 重生成 ×" + count, "regenerate-one");
     retry.disabled = busy;
-    retry.title = "沿用这句的音色与参数，新增 " + count + " 个版本";
+    retry.title = "沿用已选版本 " + selected(group).number + " 的音色与参数，新增 " + count + " 个版本";
     retry.onclick = () => regenerateOne(group);
     const jump = node("button", "↗");
     jump.title = "在输出库定位这组音频";
@@ -94,12 +107,12 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
     jump.onclick = () => openLibrary(batchId(item), roleKey(item.role), item.url);
     tools.append(retry, jump);
     card.append(tools);
-    showReview(card, group, decide);
+    showReview(card, group, decide, listening);
     return card;
   }
 
   let visible = [];
-  function draw(changedGroup, append = false) {
+  function draw(changedGroup, append = false, reviewOnly = false) {
     const groups = batches.flatMap(batch => batch.resultGroups);
     tabs.render(groups);
     const query = search.value.trim().toLowerCase();
@@ -112,7 +125,17 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
       && (filter.ariaPressed !== "true" || needsReview(group))
       && (!query || group.versions.some(version => matches(version.item, query))));
     const index = next.indexOf(changedGroup);
-    if (index >= 0 && next.length === visible.length && next.every((group, i) => visible[i] === group)) {
+    if (reviewOnly) {
+      // Only the reviewed line can have entered or left the filtered list.
+      if (next.length > visible.length) {
+        const added = next.findIndex((group, i) => visible[i] !== group);
+        list.insertBefore(row(next[added]), list.children[added] || null);
+      } else if (next.length < visible.length) {
+        const old = list.children[visible.findIndex((group, i) => next[i] !== group)];
+        old.querySelector("audio").pause();
+        old.remove();
+      }
+    } else if (index >= 0 && next.length === visible.length && next.every((group, i) => visible[i] === group)) {
       const old = list.children[index];
       old.querySelector("audio").pause();
       old.replaceWith(row(changedGroup));
@@ -161,7 +184,9 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
     actions[0].onclick = () => regenerate(first, scoped);
     actions[1].onclick = () => {
       const discard = versions.reduce((sum, group) => sum + group.versions.length - 1, 0);
-      if (confirm("将永久删除「" + name + "」未选中的 " + discard + " 个音频文件，确认继续？")) retain(first, scoped);
+      const warning = versions.some(group => preview.index(group) !== group.selected)
+        ? "正在试听但尚未采用的版本也会被删除。\n" : "";
+      if (confirm(warning + "将永久删除「" + name + "」未选中的 " + discard + " 个音频文件，确认继续？")) retain(first, scoped);
     };
     actions[2].onclick = () => {
       if (confirm("清空「" + name + "」的 " + scoped.length + " 句结果？磁盘文件会保留。")) clear(first, scoped);
@@ -201,7 +226,7 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
       if (!busy) queueMicrotask(review);
       get("review-apply").disabled = busy;
       empty.hidden = busy || Boolean(visible.length);
-      for (const control of [...actions, ...list.querySelectorAll(".regenerate-one, .take-choices button")]) control.disabled = busy;
+      for (const control of [...actions, ...list.querySelectorAll(".regenerate-one, .take-adopt")]) control.disabled = busy;
     },
     status(state, label, detail) {
       const status = get("result-status");

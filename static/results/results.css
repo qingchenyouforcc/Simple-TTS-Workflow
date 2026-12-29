@@ -16,6 +16,7 @@
 .take-choices button, .regenerate-one { border: 1px solid var(--border); color: var(--text-soft) }
 .take-choices button { font-size: 12px; min-height: 28px; padding: 4px 10px }
 .take-choices [aria-pressed=true] { border-color: var(--primary) }
+.take-choices .take-adopt { color: var(--primary); background: var(--primary-soft); font-weight: 600 }
 .regenerate-one + button { color: var(--text-faint); font-size: 16px }
 .review-tools { font-size: 12px; color: var(--text-soft); flex-wrap: wrap }
 .review-detail summary { cursor: pointer; overflow-wrap: anywhere }

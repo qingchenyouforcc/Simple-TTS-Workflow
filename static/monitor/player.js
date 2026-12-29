@@ -1,4 +1,6 @@
-// One transport for the selected take. Audio decoding is only used to draw peaks.
+import { createPreview } from "../generation/preview.js";
+
+// One transport for the previewed take. Audio decoding is only used to draw peaks.
 export function createMonitor({ selectTake, retry, notify }) {
   const byId = id => document.getElementById(id);
   const audio = byId("monitor-audio");
@@ -6,6 +8,8 @@ export function createMonitor({ selectTake, retry, notify }) {
   const seek = byId("seek");
   const clips = byId("clip");
   const takes = byId("take");
+  const adopt = byId("adopt-clip");
+  const preview = createPreview(selectTake);
   const play = byId("play");
   const label = byId("track-label");
   const download = byId("export-clip");
@@ -94,15 +98,19 @@ export function createMonitor({ selectTake, retry, notify }) {
 
   function refresh() {
     const group = groups[clips.selectedIndex];
-    const version = group?.versions[group.selected];
+    const index = group ? preview.index(group) : -1;
+    const version = group?.versions[index];
     const item = version?.item;
     clips.hidden = !group;
     takes.hidden = !group;
     record.hidden = download.hidden = !group;
     label.hidden = !!group;
     label.textContent = "等待生成";
-    takes.replaceChildren(...(group?.versions || []).map(v => new Option("版本 " + v.number)));
-    takes.selectedIndex = group?.selected ?? -1;
+    takes.replaceChildren(...(group?.versions || []).map((v,i) => new Option("版本 " + v.number
+      + (i === group.selected ? (group.manualSelection ? " · 已锁定" : " · 已选") : " · 试听"))));
+    takes.selectedIndex = index;
+    adopt.hidden = !group || (group.versions.length < 2 && !group.manualSelection);
+    adopt.textContent = group ? preview.label(group) : "";
     byId("prev").disabled = clips.selectedIndex < 1;
     byId("next").disabled = clips.selectedIndex >= groups.length - 1;
     if (current === item) return;
@@ -157,9 +165,11 @@ export function createMonitor({ selectTake, retry, notify }) {
   };
   takes.onchange = () => {
     const playing = !audio.paused;
-    selectTake(groups[clips.selectedIndex], takes.selectedIndex);
+    preview.listen(groups[clips.selectedIndex], takes.selectedIndex);
+    refresh();
     if (playing) start();
   };
+  adopt.onclick = () => preview.apply(groups[clips.selectedIndex]);
   record.onclick = () => retry(groups[clips.selectedIndex]);
   play.onclick = () => audio.paused ? start() : audio.pause();
   byId("prev").onclick = () => step(-1);
@@ -185,7 +195,7 @@ export function createMonitor({ selectTake, retry, notify }) {
   new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return {
     sync,
-    busy(value) { record.disabled = takes.disabled = value; },
+    busy(value) { record.disabled = adopt.disabled = value; },
     configure({ count, rate, volume, playNext }, previous = {}) {
       continuous = playNext;
       if (previous.rate !== rate) {
@@ -197,7 +207,7 @@ export function createMonitor({ selectTake, retry, notify }) {
         audio.volume = volume / 100;
       }
       record.querySelector("span").textContent = "重录 " + count + " 次";
-      record.title = "沿用上次生成的台词和声音设置，追加 " + count + " 个版本";
+      record.title = "沿用已选版本的台词和声音设置，追加 " + count + " 个版本";
     },
     reveal() { canvas.closest(".monitor").scrollIntoView({ block: "nearest" }); },
   };

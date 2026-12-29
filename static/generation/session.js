@@ -110,10 +110,10 @@ export function createGeneration({
     }
   }
 
-  function select(group, index) {
-    if (state.generationInProgress || !owner(group) || !group.versions[index]) return;
+  function select(group, index, lock = true) {
+    if (state.generationInProgress || state.restoringResults || !owner(group) || !group.versions[index]) return;
     group.selected = index;
-    group.manualSelection = true;
+    group.manualSelection = lock;
     changed(group);
   }
 
