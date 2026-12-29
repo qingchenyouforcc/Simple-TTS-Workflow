@@ -1,4 +1,4 @@
-Simple TTS Workflow 1.3.0   |   Windows x64
+Simple TTS Workflow 1.4.0   |   Windows x64
 
 1. 完整解压到可写的短路径（例如 D:\SimpleTTS），不要直接在压缩包里运行。
 2. 双击「一键启动.bat」。浏览器未打开时访问 http://127.0.0.1:8000 。
@@ -8,7 +8,8 @@ Simple TTS Workflow 1.3.0   |   Windows x64
 5. 按 Ctrl+C 停止服务。重新打开时继续使用同一个目录和浏览器。
 
 在「生成结果」选择工作台或 Agent 任务，筛选角色后可开启「自动重生成」。
-每句默认最多补录 3 次，初审通过即停。运行时请保持页面开启。
+切换版本仅供试听，采用并锁定后自动补录会跳过该句。
+每句默认最多补录 3 次，初审通过即停，连续相同文字差异转人工复听。运行时请保持页面开启。
 
 Agent 自动配音可通过 skills\simpletts-agent 使用。启动工作台后在本目录运行
 runtime\python.exe skills\simpletts-agent\scripts\studio.py catalog

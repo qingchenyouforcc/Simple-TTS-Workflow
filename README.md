@@ -4,16 +4,16 @@
 
 一款在本机运行的多角色配音工作室。为每个角色选好音色和表演方式，一次生成整段对白。哪句不满意，就单独重录，再逐版试听挑选。也可以让 Agent 提交脚本，在浏览器里核对台词、跟踪进度和试听成品。
 
-**[下载 Windows x64 便携版 v1.3.0](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.3.0/SimpleTTS-1.3.0-windows-x64.zip)** · [发布说明](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/tag/v1.3.0) · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.3.0/SimpleTTS-1.3.0-windows-x64.zip.sha256)
+**[下载 Windows x64 便携版 v1.4.0](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.4.0/SimpleTTS-1.4.0-windows-x64.zip)** · [发布说明](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/tag/v1.4.0) · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.4.0/SimpleTTS-1.4.0-windows-x64.zip.sha256)
 
 > [!TIP]
-> v1.3.0 将 Agent 配音同步到「生成结果」。工作台和 Agent 任务都可开启[自动重生成](#本地音频初审)，每句初审通过即停。已安装本版工作台的用户也可以[单独下载 Agent Skill](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.3.0/simpletts-agent-1.3.0.zip)。
+> v1.4.0 改进[音频初审与自动补录](#本地音频初审)，支持独立试听、采用并锁定版本，加快 Windows 启动和 VoxCPM2 重复配音。已安装本版工作台的用户也可以[单独下载 Agent Skill](https://github.com/qingchenyouforcc/Simple-TTS-Workflow/releases/download/v1.4.0/simpletts-agent-1.4.0.zip)。
 
 [快速启动](#快速启动) · [旧版升级](#旧版升级) · [Agent 自动配音](#agent-自动配音) · [多角色配音](#多角色配音) · [模式选择](#选择配音模式) · [整合包迁移](#用整合包迁移角色和音色) · [试听与导出](#试听与导出) · [数据与备份](#数据与备份) · [从源码运行](#从源码运行)
 
 ## 快速启动
 
-Windows x64 便携版已内置 Python 和 uv。在发布页选择 **SimpleTTS-1.3.0-windows-x64.zip**，跳过 GitHub 自动生成的 Source code 源码包。
+Windows x64 便携版已内置 Python 和 uv。在发布页选择 **SimpleTTS-1.4.0-windows-x64.zip**，跳过 GitHub 自动生成的 Source code 源码包。
 
 1. 完整解压到可写目录，例如 `D:\SimpleTTS`，双击 **一键启动.bat**。
 2. 浏览器会自动打开 [配音工作台](http://127.0.0.1:8000)。运行期间保留终端窗口，按 `Ctrl+C` 可停止服务。
