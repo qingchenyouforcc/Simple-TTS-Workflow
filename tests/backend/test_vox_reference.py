@@ -128,23 +128,35 @@ def test_compile_requires_cuda_and_triton(monkeypatch):
     assert not tts._vox_compile_available()
 
 
-@pytest.mark.parametrize("enabled", [True, False])
-def test_model_load_respects_optimization_switches(monkeypatch, enabled):
+@pytest.mark.parametrize("enabled,can_compile,graph,expected", [
+    (True, True, "1", ["compile", "cache"]),
+    (True, False, None, ["cache", "graph"]),
+    (True, False, "0", ["cache"]),
+    (False, True, None, []),
+    (False, True, "1", ["graph"]),
+])
+def test_model_load_respects_optimization_switches(monkeypatch, enabled, can_compile, graph, expected):
     import voxcpm
+    from simplettsworkflow.engines import vox_graph
 
     calls = []
     model = SimpleNamespace(tts_model=object())
 
     def load(path, **kwargs):
-        calls.append(kwargs["optimize"])
+        if kwargs["optimize"]:
+            calls.append("compile")
         return model
 
     monkeypatch.setattr(tts, "resolve_huggingface_model", lambda name: name)
     monkeypatch.setattr(voxcpm.VoxCPM, "from_pretrained", load)
-    monkeypatch.setattr(tts, "_vox_compile_available", lambda: True)
-    monkeypatch.setattr(vox_reference, "install_reference_cache", calls.append)
+    monkeypatch.setattr(tts, "_vox_compile_available", lambda: can_compile)
+    monkeypatch.setattr(vox_reference, "install_reference_cache", lambda net: calls.append("cache"))
+    monkeypatch.setattr(vox_graph, "install_solver_graph", lambda net: calls.append("graph"))
+    monkeypatch.delenv("VOXCPM_CUDA_GRAPH", raising=False)
+    if graph is not None:
+        monkeypatch.setenv("VOXCPM_CUDA_GRAPH", graph)
     monkeypatch.setenv("VOXCPM_OPTIMIZE", str(enabled))
     monkeypatch.setenv("VOXCPM_REFERENCE_CACHE", str(enabled))
     service = tts.QwenTTSService()
     assert service._load_voxcpm_model() is service._load_voxcpm_model() is model
-    assert calls == ([True, model.tts_model] if enabled else [False])
+    assert calls == expected
