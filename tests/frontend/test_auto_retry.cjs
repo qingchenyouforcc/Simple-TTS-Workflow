@@ -3,8 +3,11 @@ const assert = require("node:assert/strict");
 const { createReview } = require("../../static/results/review.js");
 const { createGeneration } = require("../../static/generation/session.js");
 
+const report = status => typeof status === "string"
+  ? {status, action: {pass:"accept", check:"retry", error:"retry", unavailable:"retry_review"}[status]}
+  : status;
 const take = (id, status, decision) => ({
-  item: { candidate_id: id, text: "Hello", review: status && { status }, decision }, number: 1,
+  item: { candidate_id: id, text: "Hello", review: report(status), decision }, number: 1,
 });
 const line = (id, status) => ({ index: 1, input: "Hello", selected: 0, versions: [take(id, status)] });
 
@@ -17,7 +20,7 @@ function setup(t, groups, reports, { agent = false, limit = 3, matches = () => t
     const id = JSON.parse(body).candidate_id;
     calls.push("review " + id);
     if (!reports[id]) throw new Error("offline");
-    return Response.json({status: reports[id]});
+    return Response.json(report(reports[id]));
   });
   let count = 0;
   const batch = {agentId: "job", resultGroups: groups};
@@ -116,4 +119,65 @@ test("network failures stop the session without replaying an ambiguous inference
   await render();
   assert.equal(toggle.ariaPressed, "false");
   assert.deepEqual(calls, ["/api/generate a", "/api/generate a", "review new1"]);
+});
+
+test("a listen-only candidate prevents generation, including after a legacy review refresh", async t => {
+  const mixed = line("invalid", "error");
+  mixed.versions.push(take("uncertain", {status:"error", action:"listen"}));
+  const old = line("old", {status:"check", issues:["旧版提示"]});
+  const {calls,toggle,status} = setup(t, [mixed,old], {old:{status:"check",action:"listen"}});
+  await toggle.onclick();
+  assert.deepEqual(calls, ["review old"]);
+  assert.match(status.textContent, /2 句建议复听/);
+});
+
+test("repeated normalized differences stop only the affected Agent line", async t => {
+  const bad = {status:"error", action:"retry", retry_signature:[["delete",1,["not"],[]]]};
+  const groups = [line("a", bad), line("b", "error")];
+  const {calls,toggle,status} = setup(t, groups, {new1:bad,new2:"pass"}, {agent:true});
+  await toggle.onclick();
+  assert.deepEqual(calls, ["/api/results/regenerate a","review new1","/api/results/regenerate b","review new2"]);
+  assert.deepEqual(groups.map(g=>g.selected), [0,1]);
+  assert.match(status.textContent, /1 句连续出现相同/);
+});
+
+test("failed review can be retried separately without generating audio", async t => {
+  const groups = [line("missing","unavailable"), line("ok","pass")];
+  const {calls, controls, render} = setup(t, groups, {missing:"pass"});
+  await render();
+  assert.equal(controls["review-retry"].hidden, false);
+  await controls["review-retry"].onclick();
+  assert.deepEqual(calls, ["review missing"]);
+  assert.equal(controls["review-retry"].hidden, true);
+});
+
+test("preview does not lock or save and adoption protects the selected version until unlocked", async t => {
+  const {createPreview} = require("../../static/generation/preview.js");
+  const g = line("a","check");
+  g.versions.push(take("b","pass"));
+  const {session,toggle,calls} = setup(t,[g],{});
+  const preview = createPreview(session.select);
+  const initial = structuredClone(g);
+  preview.listen(g,1);
+  assert.equal(preview.index(g),1);
+  assert.deepEqual(g,initial);
+  await toggle.onclick();
+  assert.equal(g.selected,1);
+  assert.equal(preview.index(g),1);
+  await toggle.onclick();
+  preview.listen(g,0);
+  preview.apply(g);
+  assert.equal(g.manualSelection,true);
+  await toggle.onclick();
+  assert.equal(g.selected,0);
+  await toggle.onclick();
+  preview.apply(g);
+  assert.equal(g.manualSelection,false);
+  await toggle.onclick();
+  assert.equal(g.selected,1);
+  assert.deepEqual(calls,[]);
+  preview.listen(g,0);
+  g.versions=[g.versions[1]];
+  g.selected=0;
+  assert.equal(preview.index(g),0);
 });
