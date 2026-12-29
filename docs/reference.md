@@ -144,7 +144,19 @@ role/
 | `GET`、`POST` | `/api/characters` | 读取、保存本地角色 |
 | `DELETE` | `/api/characters/{key}` | 删除本地角色 |
 | `POST` | `/api/generate` | 以 `multipart/form-data` 发起生成 |
+| `POST` | `/api/results/review` | 传入 JSON 字段 `candidate_id`、`text`，对单条录音执行只读初审 |
 | `POST` | `/api/results/retain` | 按候选标识保留选中音频并删除指定的其他候选 |
+
+初审接口保留 `status`、`issues` 和可用的转写、音色、时间标记等字段。`findings` 中每项含稳定的问题代码 `code` 和提示 `message`。自动处理读取单版建议 `action`，不解析提示文案。
+
+| `action` | 含义 |
+| --- | --- |
+| `accept` | 可参与推荐 |
+| `listen` | 建议人工复听，暂停该句自动补录 |
+| `retry` | 建议补录，仍需检查同句其他版本、锁定状态与剩余次数 |
+| `retry_review` | 初审未完成，重试识别 |
+
+因文字差异建议补录时，`verified` 表示二次识别是否得到相同差异。`retry_signature` 记录已确认的规范化差异，供页面按同一句的相邻版本比较。接口本身不执行补录。
 
 最小的可控克隆请求：
 
@@ -240,7 +252,8 @@ uv run python main.py
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `VOXCPM_MODEL` | `openbmb/VoxCPM2` | VoxCPM2 模型 ID 或本地目录 |
-| `VOXCPM_OPTIMIZE` | `true` | 是否启用 VoxCPM2 `torch.compile` 优化 |
+| `VOXCPM_OPTIMIZE` | `true` | 允许 VoxCPM2 启用 `torch.compile`。缺少 CUDA、Triton 或禁用编译时跳过编译预热 |
+| `VOXCPM_REFERENCE_CACHE` | `true` | 加速读取并复用 VoxCPM2 参考音频特征。设为 `false` 可恢复原版读取和编码流程 |
 | `VOXCPM_LOAD_DENOISER` | `false` | 是否加载 VoxCPM2 denoiser |
 | `QWEN_TTS_MODEL` | Qwen3-TTS Base 1.7B | Base 模型 ID 或本地目录 |
 | `QWEN_TTS_VOICE_DESIGN_MODEL` | Qwen3-TTS VoiceDesign 1.7B | VoiceDesign 模型 ID 或本地目录 |
@@ -248,6 +261,10 @@ uv run python main.py
 | `QWEN_TTS_FLASH_ATTENTION` | `1` | 设为 `0` 禁用 FlashAttention；仅在已安装 `flash_attn` 时启用 |
 
 当前锁定的 `voxcpm 2.0.2` 不接受 `device` 参数。即使设置 `VOXCPM_DEVICE`，程序也只会记录警告并忽略它。
+
+参考特征缓存适用于 `voxcpm 2.0.2` 配合 `librosa 0.11.0`，支持不超过 32 MiB 且不超过 120 秒的 WAV、FLAC 和 MP3。每个模型在内存中最多保留 32 份 CPU 特征，按文件内容和左右补齐方向区分。更换录音会重新编码，重启后缓存清空。
+
+CUDA 下每种补齐方向的首次编码结果只用于当次生成，避免复用冷启动时的数值差异。其他库版本、格式或启用静音裁剪时沿用原版流程。缓存不改变推理步数、引导强度、降噪和重试设置。
 
 ### 情绪分析
 
