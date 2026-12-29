@@ -145,7 +145,7 @@ class QwenTTSService:
         # request while the library initializes the model.
         model_path = resolve_huggingface_model(self.voxcpm_model_id)
         load_denoiser = _env_bool("VOXCPM_LOAD_DENOISER", False)
-        optimize = _env_bool("VOXCPM_OPTIMIZE", True)
+        optimize = _env_bool("VOXCPM_OPTIMIZE", True) and _vox_compile_available()
         load_started_at = time.perf_counter()
         logger.info(
             "Loading VoxCPM2 model: model=%s local_path=%s load_denoiser=%s optimize=%s",
@@ -157,11 +157,16 @@ class QwenTTSService:
         if os.getenv("VOXCPM_DEVICE"):
             logger.warning("VOXCPM_DEVICE is set but voxcpm 2.0.2 does not accept a device argument; ignoring it.")
         # VoxCPM2 is loaded only for Vox modes so Qwen workflows stay lightweight.
-        self._voxcpm_model = VoxCPM.from_pretrained(
+        model = VoxCPM.from_pretrained(
             model_path,
             load_denoiser=load_denoiser,
             optimize=optimize,
         )
+        if _env_bool("VOXCPM_REFERENCE_CACHE", True):
+            from .vox_reference import install_reference_cache
+
+            install_reference_cache(model.tts_model)
+        self._voxcpm_model = model
         logger.info(
             "VoxCPM2 model loaded: model=%s elapsed=%.2fs",
             self.voxcpm_model_id,
@@ -850,6 +855,19 @@ def _vox_generation_params(
         "normalize": normalize,
         "denoise": denoise,
     }
+
+
+def _vox_compile_available() -> bool:
+    # VoxCPM 2.0.2 runs a full warmup even when it cannot compile the model.
+    import torch
+
+    if not torch.cuda.is_available() or os.getenv("TORCH_COMPILE_DISABLE") == "1":
+        return False
+    try:
+        import triton  # noqa: F401
+    except (ImportError, OSError):
+        return False
+    return callable(getattr(torch, "compile", None))
 
 
 def _env_bool(name: str, default: bool) -> bool:
