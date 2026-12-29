@@ -15,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.requests import Request
 from starlette.concurrency import run_in_threadpool
 
+from .configuration import router as settings_router
 from .agent.routes import agent_router
 from .outputs.paths import RoleOutput
 from .outputs.routes import output_router
@@ -46,7 +47,8 @@ from .presets.voice import VoicePreset, find_voice_preset, load_voice_presets
 
 configure_application_logging()
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Simple-TTS", version="1.5.0")
+app = FastAPI(title="Simple-TTS", version="1.6.0")
+app.include_router(settings_router)
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 service = QwenTTSService()
 SOVITS_PRESET_DIR = BASE_DIR / ".local-state" / "gpt-sovits-v2-presets"

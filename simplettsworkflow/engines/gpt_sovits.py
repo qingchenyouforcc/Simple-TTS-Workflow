@@ -18,6 +18,7 @@ import soundfile as sf
 from filelock import FileLock
 
 from .model_download import resolve_huggingface_file
+from ..generation.progress import report
 from ..settings import BASE_DIR
 
 
@@ -88,7 +89,7 @@ def _load_pipeline(gpt: Path | None, sovits: Path | None):
     from gpt_sovits_cpufast.runtime import configure_runtime
     import torch
 
-    models = _prepare_assets(gpt, sovits)
+    models = RUNTIME_DIR / "GPT_SoVITS/pretrained_models"
     os.environ["TORCH_FORCE_WEIGHTS_ONLY_LOAD"] = "1"
     os.environ["GPT_SOVITS_DATA_DIR"] = str(RUNTIME_DIR)
     os.environ["bert_path"] = str(models / BERT)
@@ -146,6 +147,10 @@ def synthesize(text: str, text_lang: str, reference: Path, prompt: str, prompt_l
             _pool.shutdown()
             _pool = None
         if _pool is None:
+            # Keep downloads in the request context, model imports in the child.
+            report("准备 GPT-SoVITS V2 资源")
+            _prepare_assets(gpt, sovits)
+            report("加载 GPT-SoVITS V2")
             logging.getLogger(__name__).info("Starting local GPT-SoVITS V2 inference worker")
             os.environ.setdefault("PYTHONUTF8", "1")
             _pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))

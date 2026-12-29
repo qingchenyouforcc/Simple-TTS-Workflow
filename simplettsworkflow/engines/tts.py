@@ -83,18 +83,22 @@ class QwenTTSService:
         # Download the complete repository first, then load from the local
         # snapshot. This avoids extra remote HEAD requests from Transformers
         # while it probes optional custom generation code.
+        report("检查 Qwen3-TTS 模型")
         model_path = resolve_huggingface_model(model_id)
 
+        report("加载 Qwen3-TTS")
         from qwen_tts import Qwen3TTSModel
         import torch
 
         kwargs: dict[str, Any] = {}
         requested_device = os.getenv("QWEN_TTS_DEVICE")
         use_cuda = requested_device == "cuda" or (
-            requested_device is None and torch.cuda.is_available()
+            requested_device in (None, "auto") and torch.cuda.is_available()
         )
 
         # Keep model loading lazy so importing the web app never downloads weights.
+        if use_cuda and not torch.cuda.is_available():
+            raise RuntimeError("Qwen3-TTS 未检测到 CUDA，请检查设备设置或改用自动选择。")
         if use_cuda:
             kwargs.update(
                 {
@@ -136,6 +140,7 @@ class QwenTTSService:
             logger.info("Using cached VoxCPM2 model: model=%s", self.voxcpm_model_id)
             return self._voxcpm_model
 
+        report("初始化 VoxCPM2")
         from voxcpm import VoxCPM
 
         # Resolve the repository through the shared downloader first. VoxCPM's
@@ -144,6 +149,7 @@ class QwenTTSService:
         # cache. Passing the resolved snapshot also prevents any extra Hub
         # request while the library initializes the model.
         model_path = resolve_huggingface_model(self.voxcpm_model_id)
+        report("加载 VoxCPM2 权重")
         load_denoiser = _env_bool("VOXCPM_LOAD_DENOISER", False)
         allow_compile = _env_bool("VOXCPM_OPTIMIZE", True)
         optimize = allow_compile and _vox_compile_available()

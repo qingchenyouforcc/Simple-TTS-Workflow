@@ -63,3 +63,11 @@
   #package-list > label > small { grid-column: 2; max-width: 100%; text-align: left; margin: 0 }
   #package-dialog footer { padding-top: 10px }
 }
+
+.engine-panel { margin: 28px 0; border-top: 1px solid var(--border); padding-block: 20px }
+.engine-panel summary { cursor: pointer; font-size: 18px; font-weight: 600 }
+.engine-panel p, #engine-status { margin: 12px 0; font-size: 13px; color: var(--text-soft); overflow-wrap: anywhere }
+.engine-panel fieldset { min-width: 0; padding: 0; border: none }
+.engine-panel .panel { min-width: 0 }
+.engine-panel select { max-width: 100% }
+.engine-panel button { flex-shrink: 0 }

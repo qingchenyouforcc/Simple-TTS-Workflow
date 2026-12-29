@@ -77,7 +77,7 @@ class EmotionAnalyzer:
             if n_gpu_layers is not None
             else _int_env("QWEN_EMOTION_N_GPU_LAYERS", -1, minimum=-1)
         )
-        self.main_gpu = main_gpu if main_gpu is not None else _int_env("QWEN_EMOTION_MAIN_GPU", 1, minimum=0)
+        self.main_gpu = main_gpu if main_gpu is not None else os.getenv("QWEN_EMOTION_MAIN_GPU", "auto")
         self._model: Any | None = None
 
     @property
@@ -154,7 +154,28 @@ class EmotionAnalyzer:
         else:
             resolved_path = resolve_huggingface_file(self.model_repo, self.model_file)
 
+        report("加载情绪分析模型")
         from llama_cpp import Llama
+        from ..configuration import preferred_gpu, vulkan_devices
+
+        device = str(self.main_gpu).lower()
+        layers = 0 if device == "cpu" else self.n_gpu_layers
+        options = {}
+        gpu = 0
+        if layers:
+            if device == "auto":
+                devices = vulkan_devices()
+                if devices:
+                    gpu = preferred_gpu(devices)
+                    options["split_mode"] = 0  # LLAMA_SPLIT_MODE_NONE
+            else:
+                if not device.isdecimal():
+                    raise ValueError("QWEN_EMOTION_MAIN_GPU 应为 auto、cpu 或设备编号")
+                gpu = int(device)
+                devices = vulkan_devices()
+                if devices and str(gpu) not in devices:
+                    raise ValueError("指定的 Vulkan 设备不可用，请在本机模型与设备中重新选择。")
+                options["split_mode"] = 0
 
         load_started_at = time.perf_counter()
         logger.info(
@@ -162,14 +183,15 @@ class EmotionAnalyzer:
             self.model_id,
             resolved_path,
             self.n_ctx,
-            self.n_gpu_layers,
-            self.main_gpu,
+            layers,
+            gpu,
         )
         self._model = Llama(
             model_path=resolved_path,
             n_ctx=self.n_ctx,
-            n_gpu_layers=self.n_gpu_layers,
-            main_gpu=self.main_gpu,
+            n_gpu_layers=layers,
+            main_gpu=gpu,
+            **options,
             verbose=False,
         )
         logger.info(

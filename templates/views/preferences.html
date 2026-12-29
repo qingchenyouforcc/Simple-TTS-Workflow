@@ -2,7 +2,7 @@
   <header class="workspace-header">
     <div>
       <h1 id="settings-title">工作台偏好</h1>
-      <p class="workspace-description">设置保存在当前浏览器。试听参数不会改变导出的音频。</p>
+      <p class="workspace-description">编辑与监听偏好保存在当前浏览器。试听参数不会改变导出的音频。</p>
     </div>
     <button id="close-settings" class="secondary-button" type="button">← 返回</button>
   </header>
@@ -42,4 +42,33 @@
       <button type="submit" class="primary-button">保存设置</button>
     </div>
   </form>
+  <details class="engine-panel" id="engine-panel">
+    <summary>本机模型与设备</summary>
+    <p>保存到本机，重启服务后生效。留空使用默认值。系统环境变量和 .env 优先。</p>
+    <form id="engine-form">
+      <fieldset disabled class="preferences-grid">
+        <section class="panel">
+          <h2>推理设备</h2>
+          <label>合成设备<select name="CUDA_VISIBLE_DEVICES"><option value="">自动选择</option><option value="-1">仅 CPU</option></select></label>
+          <small>影响 VoxCPM2、Qwen3-TTS 和 GPT-SoVITS 的 CUDA 可见设备。</small>
+          <label>Qwen3-TTS<select name="QWEN_TTS_DEVICE"><option value="">跟随合成设备</option><option value="cpu">仅 CPU</option><option value="cuda">要求 CUDA</option></select></label>
+          <label>情绪分析<select name="QWEN_EMOTION_MAIN_GPU"><option value="">自动 · 优先独显</option><option value="cpu">仅 CPU</option></select></label>
+          <small id="device-note" role="status"></small>
+          <label>VoxCPM2 计算图加速<select name="VOXCPM_CUDA_GRAPH"></select></label>
+          <label>参考特征缓存<select name="VOXCPM_REFERENCE_CACHE"></select></label>
+        </section>
+        <section class="panel">
+          <h2>模型与下载</h2>
+          <label>VoxCPM2<input name="VOXCPM_MODEL" placeholder="openbmb/VoxCPM2"></label>
+          <label>Qwen3-TTS Base<input name="QWEN_TTS_MODEL" placeholder="模型 ID 或本地目录"></label>
+          <label>Qwen3-TTS VoiceDesign<input name="QWEN_TTS_VOICE_DESIGN_MODEL" placeholder="模型 ID 或本地目录"></label>
+          <label>情绪模型<input name="QWEN_EMOTION_MODEL_PATH" placeholder="本地 GGUF 文件绝对路径"></label>
+          <label>下载源<input name="HF_ENDPOINT" type="url" placeholder="https://hf-mirror.com"></label>
+          <label>仅使用 Hub 本地缓存<select name="HF_HUB_OFFLINE"></select></label>
+          <label>日志等级<select name="SIMPLETTS_LOG_LEVEL"><option value="">默认 · INFO</option><option>DEBUG</option><option>INFO</option><option>WARNING</option><option>ERROR</option></select></label>
+        </section>
+      </fieldset>
+      <div class="settings-actions"><span id="engine-status" role="status"></span><button class="primary-button" disabled>保存本机设置</button></div>
+    </form>
+  </details>
 </section>

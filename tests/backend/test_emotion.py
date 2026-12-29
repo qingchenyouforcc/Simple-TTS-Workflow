@@ -44,6 +44,7 @@ def test_load_model_uses_local_path_and_gpu_layers(monkeypatch, tmp_path: Path) 
             super().__init__()
 
     monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=FakeLlama))
+    monkeypatch.setattr("simplettsworkflow.configuration.vulkan_devices", lambda: {"1": ("GPU", False)})
     analyzer = EmotionAnalyzer(model_path=str(model_path), n_ctx=2048, n_gpu_layers=-1, main_gpu=1)
 
     analyzer._load_model()
@@ -54,6 +55,7 @@ def test_load_model_uses_local_path_and_gpu_layers(monkeypatch, tmp_path: Path) 
             "n_ctx": 2048,
             "n_gpu_layers": -1,
             "main_gpu": 1,
+            "split_mode": 0,
             "verbose": False,
         }
     ]

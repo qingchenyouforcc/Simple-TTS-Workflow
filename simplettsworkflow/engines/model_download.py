@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
 
+from ..generation.progress import is_tracking, report
 from ..settings import MODEL_ID, VOICE_DESIGN_MODEL_ID, VOXCPM_MODEL_ID
 
 
@@ -112,7 +113,7 @@ def _probe_snapshot(repo: str, endpoint: str, fallback: str, timeout: int) -> No
 
 
 def _download(settings: HuggingFaceDownloadSettings, repo: str, fetch: Callable[[str], str],
-              *, snapshot: bool = False) -> str:
+              *, snapshot: bool = False, filename="") -> str:
     from requests.exceptions import ConnectionError, Timeout
 
     if settings.offline:
@@ -121,6 +122,7 @@ def _download(settings: HuggingFaceDownloadSettings, repo: str, fetch: Callable[
         except Exception as exc:
             raise RuntimeError(f"离线模式下无法加载 {repo}，请检查本地缓存。{exc}") from exc
 
+    report(f"检查下载源 · {repo}")
     endpoints = [settings.endpoint]
     if settings.fallback_endpoint:
         endpoints.append(settings.fallback_endpoint)
@@ -136,7 +138,18 @@ def _download(settings: HuggingFaceDownloadSettings, repo: str, fetch: Callable[
                 continue
         for attempt in range(1, settings.retries + 1):
             try:
-                path = fetch(endpoint)
+                label = f"下载 {filename or repo} · {urlsplit(endpoint).hostname} · 第 {attempt} 次"
+                report(label)
+                if is_tracking():
+                    from .hub_progress import download_file, download_snapshot
+
+                    if snapshot:
+                        path = download_snapshot(label, repo, endpoint, settings, fetch)
+                        _check_snapshot(repo, Path(path))
+                    else:
+                        path = download_file(label, filename, lambda: fetch(endpoint))
+                else:
+                    path = fetch(endpoint)
                 logger.info("Model ready: repo=%s endpoint=%s path=%s", repo, endpoint, path)
                 return path
             except Exception as exc:
@@ -204,7 +217,7 @@ def resolve_huggingface_file(repo_id: str, filename: str, *, revision: str | Non
             endpoint=endpoint, etag_timeout=settings.etag_timeout, local_files_only=settings.offline,
         )
 
-    return _download(settings, repo_id, fetch)
+    return _download(settings, repo_id, fetch, filename=filename)
 
 
 def _positive_int_env(name: str, default: int) -> int:

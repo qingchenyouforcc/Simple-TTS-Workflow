@@ -177,6 +177,7 @@ option { background: var(--surface) }
   background: var(--primary);
 }
 .generation-progress::before { width: var(--done, 0%) }
+.generation-progress[aria-valuenow]::after { display: none }
 .generation-progress::after {
   width: 32%;
   opacity: .6;

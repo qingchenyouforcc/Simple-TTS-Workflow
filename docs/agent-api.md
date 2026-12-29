@@ -8,7 +8,7 @@
 
 ## 安装 Codex Skill
 
-把 [skills/simpletts-agent](../skills/simpletts-agent) 整个文件夹复制到 `~/.codex/skills/`，确认目录为 `~/.codex/skills/simpletts-agent/SKILL.md`。[独立 Skill ZIP](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.5.0/simpletts-agent-1.5.0.zip) 直接解压到同一位置即可。重新启动 Codex，打开工作台并保存至少一个角色，在新会话中试试：
+把 [skills/simpletts-agent](../skills/simpletts-agent) 整个文件夹复制到 `~/.codex/skills/`，确认目录为 `~/.codex/skills/simpletts-agent/SKILL.md`。[独立 Skill ZIP](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.0/simpletts-agent-1.6.0.zip) 直接解压到同一位置即可。重新启动 Codex，打开工作台并保存至少一个角色，在新会话中试试：
 
 > 用 $simpletts-agent 查看本机有哪些角色，把这段对白同步到 Agent 页，先保留为草稿。
 

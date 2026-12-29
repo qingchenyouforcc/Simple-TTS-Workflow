@@ -210,7 +210,26 @@ curl.exe -X POST "http://127.0.0.1:8000/api/generate" `
 
 ## 配置
 
-生成次数偏好通过网页“设置”页保存；以下模型、下载和日志配置通过环境变量设置。
+### 本机模型与设备
+
+从 v1.6.0 起，点击右上角齿轮，展开「本机模型与设备」。修改后点击「保存本机设置」，在终端按 Ctrl+C 停止服务后重新启动。页面的「保存设置」仍只管理当前浏览器的编辑与监听偏好。
+
+配置优先级从高到低为系统环境变量、项目根目录的 `.env`、`.local-state/settings.json`、程序默认值。页面编辑的是 JSON 层，保存时不会改动环境变量。迁移电脑后请核对本地模型路径和设备编号。
+
+`.env` 使用 UTF-8，每行写一个 `KEY=value`，支持整行注释和成对引号，不展开变量。仅加载 HF_、SIMPLETTS_、QWEN_、VOXCPM_ 前缀和 CUDA_VISIBLE_DEVICES。示例可按需选用。
+
+```dotenv
+HF_ENDPOINT=https://huggingface.co
+VOXCPM_CUDA_GRAPH=1
+QWEN_EMOTION_MAIN_GPU=auto
+SIMPLETTS_LOG_LEVEL=INFO
+```
+
+合成设备通过 `CUDA_VISIBLE_DEVICES` 限定整个进程可见的 CUDA 设备，选 CPU 时设为 `-1`。Qwen3-TTS 还可以单独选择 CPU。情绪分析使用独立的 Vulkan 编号，自动模式优先选择检测到的首个非共享内存设备。若无法识别设备列表会沿用 llama.cpp 的默认分配。便携版首次准备推理依赖前可能无法枚举显卡，请在准备完成后刷新页面。
+
+工作台会显示依赖安装阶段、下载源、重试次数与模型加载状态。模型下载期间，进度条显示下载百分比（保留两位小数）、已收字节对应的 MiB 数、总大小和平均传输速度。整库下载按同一版本清单的文件大小加权，计入命中的缓存文件和断点续传的偏移量。单文件下载按该文件计算。文件大小未知时不估算百分比。依赖安装由 uv 报告包名和阶段，任务总进度仍按分析、合成和保存计算。
+
+下载期间，进度接口的可选字段 `download.received` 和 `download.total` 以字节为单位，未知总量为 `null`。进入后续阶段后不再返回 `download`。
 
 ### Hugging Face 下载
 
@@ -276,7 +295,7 @@ CUDA 下每种补齐方向的首次编码结果只用于当次生成，避免复
 | `QWEN_EMOTION_MODEL_FILE` | `Qwen_Qwen3.5-2B-Q4_K_M.gguf` | 仓库内文件名 |
 | `QWEN_EMOTION_N_CTX` | `4096` | llama.cpp 上下文长度 |
 | `QWEN_EMOTION_N_GPU_LAYERS` | `-1` | 卸载到 GPU 的层数，`-1` 表示全部 |
-| `QWEN_EMOTION_MAIN_GPU` | `1` | llama.cpp Vulkan 设备编号；请按本机枚举顺序调整 |
+| `QWEN_EMOTION_MAIN_GPU` | `auto` | 自动、`cpu` 或 Vulkan 编号。指定编号时使用单卡模式，GPU 层数为 0 时仅用 CPU |
 
 ### 日志
 

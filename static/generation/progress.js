@@ -34,22 +34,30 @@ export async function requestWithProgress(url, options) {
   const title = studio.textContent;
   let timer;
   let previous;
+  let since = performance.now();
   async function poll() {
     try {
       const response = await fetch("/api/progress/" + key, {signal: controller.signal, cache: "no-store"});
-      if (!response.ok) return;
+      if (!response.ok) throw new Error("进度暂不可用");
       const step = await response.json();
-      if (step && !controller.signal.aborted && previous !== step.label) {
+      if (step && !controller.signal.aborted) {
+        if (previous !== step.label) since = performance.now();
         previous = step.label;
         // Keep each role or retry within its own segment of the overall bar.
         const progress = queue ? {
           processed: queue.processed * step.total + step.processed,
           total: queue.total * step.total,
         } : step;
-        const text = title + " · " + step.label + " · " + Math.floor(progress.processed * 100 / progress.total) + "%";
+        const seconds = Math.floor((performance.now() - since) / 1000);
+        const elapsed = seconds >= 3 ? " · 已用 " + seconds + " 秒" : "";
+        const percent = Math.floor(progress.processed * 100 / progress.total);
+        const text = title + " · " + step.label + elapsed + (percent ? " · 总进度 " + percent + "%" : "");
         studio.textContent = text;
         results.textContent = text;
-        render("loading", text, progress);
+        const bytes = step.download;
+        render("loading", text, bytes?.total
+          ? {processed: bytes.received, total: bytes.total}
+          : progress.processed ? progress : null);
       }
     } catch { /* Continue generation if the status request failed. */ }
     if (!controller.signal.aborted) timer = setTimeout(poll, 800);

@@ -10,6 +10,10 @@ _lock = Lock()
 _current = ContextVar("generation_progress", default=None)
 
 
+def is_tracking() -> bool:
+    return _current.get() is not None
+
+
 def lookup(key: str):
     with _lock:
         return _active.get(key)
@@ -20,7 +24,10 @@ def tracking(key: str, lines: int, analyze: bool):
     # Each analysis and synthesis counts once, plus finalizing the output.
     total = lines * (2 if analyze else 1) + 1
 
-    def publish(stage: str, done: int):
+    processed = 0
+
+    def publish(stage: str, done: int, download=None):
+        nonlocal processed
         completed = done
         if stage == "合成语音" and analyze:
             completed += lines
@@ -28,12 +35,19 @@ def tracking(key: str, lines: int, analyze: bool):
             completed = total - 1
         if stage == "已完成":
             completed = total
-        width = 20 * completed // total
+        processed = completed = max(processed, completed)
         label = f"{stage} {done}/{lines}" if stage in ("情绪分析", "合成语音") else stage
-        logger.info("[%s%s] %3d%% %s", "#" * width, "-" * (20 - width), completed * 100 // total, label)
+        if download is not None:
+            logger.info("%s", label)
+        else:
+            width = 20 * completed // total
+            logger.info("[%s%s] %3d%% %s", "#" * width, "-" * (20 - width), completed * 100 // total, label)
         if key:
+            step = {"label": label, "processed": completed, "total": total}
+            if download is not None:
+                step["download"] = download
             with _lock:
-                _active[key] = {"label": label, "processed": completed, "total": total}
+                _active[key] = step
 
     if key:
         with _lock:
@@ -54,7 +68,7 @@ def tracking(key: str, lines: int, analyze: bool):
                 _active.pop(key, None)
 
 
-def report(stage: str, done: int = 0):
+def report(stage: str, done: int = 0, *, download=None):
     publish = _current.get()
     if publish:
-        publish(stage, done)
+        publish(stage, done, download)

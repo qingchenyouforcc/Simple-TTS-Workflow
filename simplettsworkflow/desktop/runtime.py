@@ -27,8 +27,24 @@ def prepare_engines():
     env.setdefault("UV_NATIVE_TLS", "true")
     env.setdefault("UV_HTTP_TIMEOUT", "300")
     env.pop("VIRTUAL_ENV", None)
+    detail = ""
     try:
-        subprocess.run(command, cwd=BASE_DIR, check=True, env=env)
+        with subprocess.Popen(command, cwd=BASE_DIR, env=env, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, encoding="utf8", errors="replace") as proc:
+            for line in proc.stdout:
+                print(line, end="", flush=True)
+                message = line.strip()
+                if message.startswith(("Downloading ", "Downloaded ", "Prepared ", "Installed ", "Resolved ")):
+                    report("安装推理依赖 · " + message[:120])
+                elif "error:" in message.lower() or "failed" in message.lower():
+                    if "space" in message.lower():
+                        detail = "磁盘空间不足。"
+                    elif "timeout" in message.lower():
+                        detail = "下载超时。"
+                    elif "certificate" in message.lower():
+                        detail = "证书校验失败。"
+            if proc.wait():
+                raise subprocess.CalledProcessError(proc.returncode, command)
     except (OSError, subprocess.CalledProcessError) as exc:
-        raise RuntimeError("推理依赖安装失败，请检查网络和磁盘空间，查看启动窗口后重新生成。") from exc
+        raise RuntimeError(f"推理依赖安装失败，请检查网络和磁盘空间。{detail}") from exc
     site.addsitedir(str(target / "Lib" / "site-packages"))

@@ -1,3 +1,4 @@
+import { bindEngines } from "./preferences/engines.js";
 import { bindWorkspace } from "./workspace/persistence.js";
 import { bindAgent } from "./agent.js";
 import { agentStorage } from "./generation/storage.js";
@@ -92,6 +93,7 @@ function configure(next, previous = {}) {
   results.setCount(next.count);
 }
 
+bindEngines();
 configure(preferences);
 bindNavigation(bindPreferences(preferences, configure, showToast));
 agent.ready.then(() => bindAgent(showToast, library.open, {
