@@ -1,24 +1,8 @@
-# Simple TTS Workflow · 技术参考
+# Simple-TTS · 技术参考
 
-[返回使用指南](../README.md) · [模式对照](#模式对照) · [音色预设](#音色预设) · [HTTP API](#http-api) · [配置](#配置) · [输出文件](#输出文件)
+[返回 Simple-TTS](../README.md) · [模式对照](#模式对照) · [音色预设](#音色预设) · [HTTP API](#http-api) · [配置](#配置) · [输出文件](#输出文件) · [推理加速](#voxcpm2-推理加速) · [开发与测试](#开发与测试)
 
 ## 生成模式
-
-### 启用 GPT-SoVITS V2
-
-在“跨语言克隆”里配置好两份权重、参考音频、逐字稿、参考语言和目标语言后，点击“保存为预设…”并自行命名。下次打开工作台，从“V2 自定义预设”中选中名称即可恢复配置，再输入新的目标台词。首次打开从“手动配置”开始，刷新后恢复已保存的配置。
-
-V2 预设单独保存在 `.local-state/gpt-sovits-v2-presets/` 中。工作台记录本机文件的原路径，上传的参考音频会随预设保存。修改表单后可另存为新名称，同名保存会提示冲突。
-
-在“跨语言克隆”中，点击相应行的“选文件…”直接打开 GPT 权重、SoVITS 权重或参考音频。Windows 使用资源管理器样式的系统窗口，可以在地址栏粘贴目录或搜索文件。每种素材分别记住上次浏览的位置。
-
-要在多个候选之间切换，点击“选文件夹”。工作台扫描该目录及子目录，单个匹配自动选中，多个匹配可从列表选择。也可以用“输入路径”直接粘贴本机文件路径。
-
-运行 `uv run python main.py`，选择“跨语言克隆”。GPT 和 SoVITS 权重路径留空时使用内置 V2 权重。使用微调模型时，分别填写配套的 `.ckpt` 和 `.pth` 绝对路径，例如 `D:\Models\角色一\voice.ckpt` 和 `E:\语音模型\voice.pth`。文件可以位于工作台进程可读取的任意目录，直接从原位置加载。
-
-填写 3–10 秒参考音频的本机绝对路径，或上传音频，然后填写逐字稿、参考语言与目标语言。该模式独立于普通音色预设。网页中填写的路径由运行工作台的计算机读取。
-
-首次生成时，工作台自动将 V2 的 GPT、SoVITS、中文 BERT、HuBERT 和发音资源下载到 `models/gpt-sovits-v2/`。模型在本地推理进程中按需加载，同一次运行的后续台词及重新生成会复用已加载的模型。工作台重启后复用磁盘缓存。支持 CUDA，未检测到 CUDA 时使用 CPU。
 
 ### 模式对照
 
@@ -40,9 +24,21 @@ V2 预设单独保存在 `.local-state/gpt-sovits-v2-presets/` 中。工作台�
 - Qwen3-TTS VoiceDesign：`Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`
 - 情绪分析：`bartowski/Qwen_Qwen3.5-2B-GGUF` 中的 `Qwen_Qwen3.5-2B-Q4_K_M.gguf`
 
+### 启用 GPT-SoVITS V2
+
+1. 选择「跨语言克隆」。GPT 和 SoVITS 权重路径留空时使用默认 V2 权重。如果使用微调模型，请分别填写配套的 `.ckpt` 和 `.pth` 绝对路径，例如 `D:\Models\角色一\voice.ckpt` 和 `D:\Models\角色一\voice.pth`。
+2. 上传 3–10 秒参考音频，或填写工作台所在电脑上的文件路径。填写录音逐字稿、参考音频语言和目标文本语言。
+3. 点击「保存为预设…」并命名。下次从「V2 自定义预设」中选择名称即可恢复配置。修改后可另存为新名称，同名保存会提示冲突。
+
+权重和录音均可通过「选文件…」「选文件夹」或「输入路径」指定。Windows 文件选择器会分别记住每类素材的上次浏览位置。选文件夹时，工作台扫描目录和子目录，只有一个匹配项时会自动选中，多个匹配项可从列表中选择。
+
+V2 预设独立于普通音色预设。上传的录音随预设保存，直接指定的文件仍从原路径读取。换电脑时可[导出含权重的整合包](migration.md#用整合包迁移角色和音色)。
+
+首次生成时，工作台自动将 V2 的 GPT、SoVITS、中文 BERT、HuBERT 和发音资源下载到 `models/gpt-sovits-v2/`。模型在本地推理进程中按需加载，同一次运行的后续台词及重新生成会复用已加载的模型。工作台重启后复用磁盘缓存。支持 CUDA，未检测到 CUDA 时使用 CPU。
+
 ## 本地配置格式
 
-新建的角色、音色和 V2 预设统一使用 UTF-8 JSON，每个文件保存一个对象。顶层的 `schema_version` 为整数 `1`，`kind` 标识记录类型。可用 [JSON Schema](profile.schema.json) 检查文件结构。跨机器分享请使用「设置 → 导出整合包」。`.ttspack` 使用 ZIP 格式，不含权重时沿用 `SimpleTTSWorkflow/1`，含权重时使用 `SimpleTTSWorkflow/2`。
+新建的角色、音色和 V2 预设统一使用 UTF-8 JSON，每个文件保存一个对象。顶层的 `schema_version` 为整数 `1`，`kind` 标识记录类型。可用 [JSON Schema](profile.schema.json) 检查文件结构。跨机器分享请使用「设置 → 导出整合包」。`.ttspack` 使用 ZIP 格式，为兼容已有整合包，格式标识保持不变。不含权重时沿用 `SimpleTTSWorkflow/1`，含权重时使用 `SimpleTTSWorkflow/2`。
 
 设置页默认携带已选角色和 V2 预设的自定义权重。直接调用 `POST /api/packages/export` 时，在 JSON 中显式传入 `include_weights: true` 才会包含权重。清单中的 `weights` 将 `gpt_weights` 和 `sovits_weights` 映射到包内的 `.ckpt` 和 `.pth`，不会写入原机器的模型路径。导入预览返回文件类型和字节数，确认后保存到 `.local-state/pack-weights/`，角色与预设自动关联。旧包缺失的模型需要在原机器上重新打包。
 
@@ -302,17 +298,64 @@ output/
     line_002.wav
     metadata.json
   20261213-123456-abcde123/
-    01_Vedal/
+    01_林夏/
       line_001.wav
       line_001_v2.wav
       metadata.json
-    02_Neuro/
+    02_阿澈/
       line_001.wav
       metadata.json
   20260731-120000-01/
     line_001.wav
     metadata.json
 ```
+
+## VoxCPM2 推理加速
+
+当前源码支持局部 CUDA Graph 加速，已发布的 v1.4.0 便携包尚未包含这项改动。使用 NVIDIA 显卡时，保持默认 **10 步、CFG 2.0** 即可自动尝试，无需另装 Triton。适用于语音设计、可控克隆、Hi-Fi 克隆和情景配音的合成阶段。
+
+首次运行会额外准备计算图，并用前两次求解的原版结果逐元素校验。看到启动窗口输出 `VoxCPM2 CUDA Graph verified and enabled` 后，后续语音块会复用计算图。每次仍用新的输入执行全部运算，采样、降噪和异常重试保持原样。连续配音收益更明显，单句首次生成可能略慢。
+
+本机 RTX 4080 Laptop 的六组中英文热态测试中，合成 17.28 秒音频耗时从 20.91 秒降至 10.07 秒，固定种子下六组波形均与原版逐采样点一致。计时不含加载模型、建图、情绪分析、写盘和初审，耗时随设备和负载变化。
+
+修改步数或 CFG 后，该次自动使用原求解器。校验不一致或建图失败时，当前模型会停用计算图。已启用 `torch.compile` 时优先沿用编译路径。需要手动关闭局部加速时，停止工作台，在 PowerShell 中执行：
+
+```powershell
+$env:VOXCPM_CUDA_GRAPH = "0"
+uv run python main.py
+```
+
+在同一窗口执行 `Remove-Item Env:VOXCPM_CUDA_GRAPH` 并重启即可恢复默认设置。[查看启用条件与配置](#模型与运行参数)
+
+## 开发与测试
+
+| 路径 | 职责 |
+| --- | --- |
+| `main.py`、`simplettsworkflow/desktop/` | 命令行入口、浏览器启动、Windows 便携环境 |
+| `simplettsworkflow/app.py` | FastAPI 应用与路由注册 |
+| `simplettsworkflow/engines/`、`simplettsworkflow/generation/` | 模型加载、推理、批次和候选版本 |
+| `simplettsworkflow/agent/`、`simplettsworkflow/review/` | Agent 队列、音频识别与初审建议 |
+| `simplettsworkflow/presets/`、`simplettsworkflow/outputs/` | 角色、音色、整合包和磁盘输出库 |
+| `templates/`、`static/` | 页面模板、样式、浏览器交互和自动补录 |
+| `tests/backend/`、`tests/frontend/` | Python 和 JavaScript 测试 |
+
+项目的 Python 发行名为 `simple-tts`。已有脚本仍可使用 `import simplettsworkflow`。
+
+后端使用 FastAPI，页面使用 Jinja 模板和原生 JavaScript 模块，无需前端构建。前端测试使用 Node.js 24。以下测试使用模拟模型，无需下载推理权重。
+
+```powershell
+uv run pytest
+node --test tests/frontend/*.cjs
+```
+
+如本机已有 VoxCPM2 权重和可用的 CUDA 显卡，可额外运行真实模型对照测试。测试离线加载模型，对比语音设计与两种克隆模式的完整波形和 CUDA 随机状态。
+
+```powershell
+$env:SIMPLETTS_TEST_VOX_CUDA = "1"
+uv run pytest -q tests/backend/test_vox_graph.py
+```
+
+在 Windows x64 上，使用 uv 安装的独立 Python 3.12 和 Git 工作区运行 `uv run --locked python tools/windows/build.py`，会在 `dist/` 生成便携版、独立 Agent Skill 和对应的 SHA-256 校验文件。打包脚本通过 `git ls-files` 收集源码、前端、文档与 Skill，新增文件需纳入 Git 跟踪。
 
 ## 注意事项
 
