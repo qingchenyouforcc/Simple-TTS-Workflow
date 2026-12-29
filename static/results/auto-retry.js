@@ -1,5 +1,14 @@
 const verdict = item => item.decision || item.review?.status;
 
+// Only consecutive, identical text differences can short-circuit the retry budget.
+export function repeatedDifference(items) {
+  const latest = items.at(-1);
+  const previous = items.at(-2);
+  const signature = latest?.review?.retry_signature;
+  return Boolean(signature?.length && !latest.decision && !previous?.decision
+    && JSON.stringify(signature) === JSON.stringify(previous?.review?.retry_signature));
+}
+
 // One budget per line and activation. Renders and incoming Agent takes preserve group identity.
 export function createAutoRetry({ captureScope, busy, regenerateOnce, applyRecommendations }, start, recommendation) {
   const toggle = document.getElementById("retry-auto");
@@ -38,6 +47,8 @@ export function createAutoRetry({ captureScope, busy, regenerateOnce, applyRecom
     let target;
     let exhausted = 0;
     let incomplete = 0;
+    let listen = 0;
+    let repeated = 0;
     for (const group of groups) {
       if (!matches(group) || group.manualSelection) continue;
       const items = group.versions.map(v => v.item);
@@ -47,6 +58,10 @@ export function createAutoRetry({ captureScope, busy, regenerateOnce, applyRecom
         if (best >= 0) choices.push([group, best]);
       } else if (!items.every(item => ["check", "error"].includes(verdict(item)))) {
         incomplete++;
+      } else if (items.some(item => !item.decision && item.review.action !== "retry")) {
+        listen++;
+      } else if (repeatedDifference(items)) {
+        repeated++;
       } else if (attempts.get(group) >= limit) {
         exhausted++;
       } else {
@@ -59,6 +74,8 @@ export function createAutoRetry({ captureScope, busy, regenerateOnce, applyRecom
     }
     status.textContent = label + " · 已补录 " + count + " 次"
       + " · 已切换 " + session.adopted + " 句到通过版本"
+      + (listen ? " · " + listen + " 句建议复听，暂不补录" : "")
+      + (repeated ? " · " + repeated + " 句连续出现相同文字差异，已暂停补录" : "")
       + (exhausted ? " · " + exhausted + " 句已达上限，需人工复听" : "")
       + (incomplete ? " · " + incomplete + " 句初审未完成" : "")
       + " · 等待新结果";

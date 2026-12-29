@@ -27,8 +27,9 @@
       <div class="track-actions">
         <button id="review-auto" aria-pressed="false">自动初审</button>
         <button id="review-run">初审全部版本</button>
+        <button id="review-retry" hidden>重试未完成初审</button>
         <div class="retry-controls">
-          <button id="retry-auto" aria-pressed="false" title="按当前筛选自动初审，每次补录一个版本，通过即停。保留原录音和手选版本。">自动重生成</button>
+          <button id="retry-auto" aria-pressed="false" title="按当前筛选初审，全部候选都建议补录时每次生成一个。跳过锁定和通过的台词，连续相同文字差异转人工复听。">自动重生成</button>
           <select id="retry-limit" aria-label="每句自动重生成次数上限">
             <option value="1">每句最多 1 次</option>
             <option value="2">每句最多 2 次</option>

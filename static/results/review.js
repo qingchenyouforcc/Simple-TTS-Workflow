@@ -1,14 +1,15 @@
 import { node } from "../recordings/controls.js";
-import { createAutoRetry } from "./auto-retry.js";
+import { createAutoRetry, repeatedDifference } from "./auto-retry.js";
 
 const labels = { pass: "通过", check: "需复听", error: "异常", unavailable: "未完成" };
+const actionLabels = { accept: "可采用", listen: "人工复听，暂不补录", retry: "建议补录", retry_review: "重试初审" };
 const get = id => document.getElementById(id);
 const pending = item => item.review && (item.decision || item.review.status) !== "pass";
 export const needsReview = group => group.selected == null
   ? group.versions.some(v => pending(v.item)) : Boolean(pending(group.versions[group.selected].item));
 
-export function showReview(card, group, decide) {
-  const item = group.versions[group.selected].item;
+export function showReview(card, group, decide, listening = group.selected) {
+  const item = group.versions[listening].item;
   const report = item.review;
   const best = recommendation(group);
   const box = card.querySelector(".review-detail");
@@ -18,7 +19,11 @@ export function showReview(card, group, decide) {
     const acoustic = report.score == null && ["语气词", "笑声"].includes(report.category);
     const label = acoustic && report.status === "pass" ? "声学检查通过" : labels[report.status];
     const tone = report.speaker?.similarity;
+    const repeated = report.action === "retry" && listening === group.versions.length - 1
+      && repeatedDifference(group.versions.map(v => v.item));
+    const advice = repeated ? "连续相同文字差异，暂停补录" : actionLabels[report.action];
     box.append(node("summary", [item.decision && "人工" + labels[item.decision], label + score,
+      !item.decision && report.status !== "pass" && advice,
       report.category, tone != null && "音色 " + tone.toFixed(3), ...report.issues].filter(Boolean).join(" · "), item.decision || report.status));
     if (report.speaker?.note) box.append(node("p", report.speaker.note));
     if (report.voiced_seconds != null) {
@@ -42,9 +47,11 @@ export function showReview(card, group, decide) {
     box.append(actions);
   }
   box.hidden = !report;
-  card.querySelectorAll(".take-choices button").forEach((button, i) => {
+  card.querySelectorAll(".take-choices [aria-pressed]").forEach((button, i) => {
     const { number, item } = group.versions[i];
-    button.textContent = "版本 " + number + (item.review ? " · " + labels[item.decision || item.review.status] : "")
+    button.textContent = (i === listening && i !== group.selected ? "试听 " : "版本 ") + number
+      + (i === group.selected ? (group.manualSelection ? " · 已锁定" : " · 已选") : "")
+      + (item.review ? " · " + labels[item.decision || item.review.status] : "")
       + (best === i ? " · 推荐" : "");
   });
 }
@@ -52,10 +59,22 @@ export function showReview(card, group, decide) {
 export function createReview(groups, refresh, save, retryOptions) {
   const auto = get("review-auto");
   const run = get("review-run");
+  const retryReview = get("review-retry");
   const summary = get("review-summary");
   const items = () => groups().flatMap(group => group.versions.map(v => v.item));
-  const retry = createAutoRetry(retryOptions, start, recommendation);
   const queue = new Set();
+  const retry = createAutoRetry(retryOptions, () => {
+    // Refresh stored pre-policy failures once, without reinterpreting translated messages.
+    for (const group of groups()) {
+      if (!retry.includes(group) || group.manualSelection) continue;
+      for (const {item} of group.versions) {
+        if (!item.decision && !item.review?.action && ["check","error"].includes(item.review?.status)) {
+          queue.add(item);
+        }
+      }
+    }
+    return start();
+  }, recommendation);
   let running = false;
   try { auto.ariaPressed = String(localStorage.getItem("auto-review") === "true"); }
   catch { auto.ariaPressed = "false"; }
@@ -64,6 +83,10 @@ export function createReview(groups, refresh, save, retryOptions) {
     const all = items();
     const done = all.filter(item => item.review);
     const count = done.filter(pending).length;
+    const unavailable = done.filter(item => item.review.status === "unavailable").length;
+    retryReview.hidden = !unavailable;
+    retryReview.disabled = running;
+    retryReview.textContent = "重试未完成初审 (" + unavailable + ")";
     run.disabled = !running && !all.length;
     run.textContent = running ? "停止初审" : "初审全部版本";
     summary.textContent = (running ? (retry.active ? "自动处理中 · " : "CPU 初审中 · ") : "") + (done.length || running
@@ -105,7 +128,7 @@ export function createReview(groups, refresh, save, retryOptions) {
           if (!response.ok) throw new Error();
           item.review = await response.json();
         } catch {
-          item.review = {status: "unavailable", issues: ["请求失败，请重试"]};
+          item.review = {status: "unavailable", action: "retry_review", issues: ["请求失败，请重试"]};
         }
         if (groups()[0]?.agentId !== source) continue;
         refresh(item);
@@ -132,6 +155,10 @@ export function createReview(groups, refresh, save, retryOptions) {
     setAuto(auto.ariaPressed !== "true");
     if (auto.ariaPressed === "true") return start();
     if (!retry.active) queue.clear();
+  };
+  retryReview.onclick = () => {
+    for (const item of items()) if (item.review?.status === "unavailable") queue.add(item);
+    return start();
   };
   run.onclick = () => {
     if (!running) return start(true);
@@ -165,7 +192,7 @@ export function recommendation(group) {
 }
 
 export function exportReport(groups) {
-  const rows = [["角色","台词序号","版本","文件名","选中","推荐","原文","类型","初审","人工确认","文字匹配度","音色相似度","音色备注","总秒数","发声秒数","转写","问题","估算位置"]];
+  const rows = [["角色","台词序号","版本","文件名","选中","推荐","原文","类型","初审","人工确认","文字匹配度","音色相似度","音色备注","总秒数","发声秒数","转写","问题","估算位置","单版建议","问题代码"]];
   for (const group of groups) {
     const best = recommendation(group);
     group.versions.forEach(({item, number}, i) => {
@@ -173,7 +200,8 @@ export function exportReport(groups) {
       rows.push([group.role, group.index, number, item.filename, group.selected === i ? "是" : "",
         best === i ? "是" : "", item.text, r.category, labels[r.status] || "待审", labels[item.decision],
         r.score, r.speaker?.similarity, r.speaker?.note, r.seconds, r.voiced_seconds, r.transcript,
-        r.issues?.join(" / "), r.markers?.map(m => m.label + " " + m.time + "s").join(" / ")]);
+        r.issues?.join(" / "), r.markers?.map(m => m.label + " " + m.time + "s").join(" / "),
+        actionLabels[r.action], r.findings?.map(f => f.code).join(" / ")]);
     });
   }
   function cell(value) {
