@@ -11,6 +11,23 @@ import pytest
 from simplettsworkflow.desktop import launcher
 
 
+def test_vacant_port_is_bound_without_http_probe(monkeypatch):
+    monkeypatch.setattr(launcher, "PORT", 0)
+    monkeypatch.setattr(launcher, "_already_running", lambda: pytest.fail("unnecessary HTTP probe"))
+    listeners = []
+
+    def run(server, *, sockets):
+        assert len(sockets) == 1
+        host, port = sockets[0].getsockname()
+        assert host == launcher.HOST and port > 0
+        listeners.extend(sockets)
+        server.started = True
+
+    monkeypatch.setattr(launcher.StudioServer, "run", run)
+    launcher.launch()
+    assert listeners[0].fileno() == -1
+
+
 def test_browser_opens_after_startup_and_reuses_server(monkeypatch):
     with socket.socket() as sock:
         sock.bind((launcher.HOST, 0))

@@ -1,5 +1,8 @@
 """Start the local studio from the Windows launcher."""
 
+import errno
+import socket
+import sys
 import webbrowser
 from http.client import HTTPConnection, HTTPException
 
@@ -45,10 +48,21 @@ class StudioServer(uvicorn.Server):
 
 
 def launch() -> None:
-    if _already_running():
-        _open_studio()
-        return
-    server = StudioServer(uvicorn.Config("simplettsworkflow.app:app", host=HOST, port=PORT))
-    server.run()
+    # Bind once and hand the same socket to Uvicorn. Connecting to an unused
+    # loopback port on Windows can otherwise delay every cold start by seconds.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        if sys.platform != "win32":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            listener.bind((HOST, PORT))
+        except OSError as exc:
+            if exc.errno not in (errno.EADDRINUSE, errno.EACCES):
+                raise
+            if _already_running():
+                _open_studio()
+                return
+            raise SystemExit(f"无法监听 {HOST}:{PORT}，请检查端口是否可用。") from exc
+        server = StudioServer(uvicorn.Config("simplettsworkflow.app:app", host=HOST, port=PORT))
+        server.run(sockets=[listener])
     if not server.started:
         raise SystemExit("工作台启动失败。")
