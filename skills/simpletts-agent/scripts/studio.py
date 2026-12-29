@@ -1,4 +1,4 @@
-"""Standard-library client for the local Simple TTS Workflow Agent API."""
+"""Standard-library client for the local Simple-TTS Agent API."""
 import argparse
 import json
 import re

@@ -2301,7 +2301,7 @@ wheels = [
 ]
 
 [[package]]
-name = "simplettsworkflow"
+name = "simple-tts"
 version = "1.4.0"
 source = { editable = "." }
 dependencies = [

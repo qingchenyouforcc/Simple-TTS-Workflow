@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Simple TTS Workflow · 本地角色与预设 v1",
+  "title": "Simple-TTS · 本地角色与预设 v1",
   "type": "object",
   "required": ["schema_version", "kind", "name"],
   "properties": {

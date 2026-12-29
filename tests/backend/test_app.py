@@ -12,7 +12,7 @@ client = TestClient(app)
 def test_index_renders_form() -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert "Simple TTS Workflow" in response.text
+    assert "<title>Simple-TTS · 配音工作台</title>" in response.text
     assert "vox_controllable_clone" in response.text
     assert "voice_preset" in response.text
     assert 'id="mode-select"' in response.text

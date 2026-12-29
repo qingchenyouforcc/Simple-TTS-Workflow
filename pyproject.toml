@@ -1,5 +1,5 @@
 [project]
-name = "simplettsworkflow"
+name = "simple-tts"
 version = "1.4.0"
 description = "Local multi-role dubbing studio for VoxCPM2, Qwen3-TTS and GPT-SoVITS V2."
 readme = "README.md"
@@ -28,6 +28,9 @@ dependencies = [
     "huggingface-hub>=0.36.2",
     "pypinyin>=0.55.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/qingchenyouforcc/Simple-TTS"
 
 [dependency-groups]
 dev = [

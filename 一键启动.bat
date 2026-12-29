@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
 setlocal
-title Simple TTS Studio
+title Simple-TTS
 pushd "%~dp0" || goto failed
-echo 正在启动 Simple TTS Studio，请保留此窗口。按 Ctrl+C 停止服务。
+echo 正在启动 Simple-TTS，请保留此窗口。按 Ctrl+C 停止服务。
 if exist "runtime\python.exe" (
     echo 首次生成会自动联网准备推理依赖及模型，请耐心等待。
     "runtime\python.exe" -E -s -X utf8 main.py --open-browser

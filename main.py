@@ -6,7 +6,7 @@ from simplettsworkflow.desktop.launcher import HOST, PORT, launch
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Simple TTS Studio")
+    parser = argparse.ArgumentParser(description="Simple-TTS")
     parser.add_argument("--open-browser", action="store_true", help="启动后打开工作台")
     if parser.parse_args().open_browser:
         launch()

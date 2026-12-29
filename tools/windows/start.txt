@@ -1,6 +1,6 @@
-Simple TTS Workflow 1.4.0   |   Windows x64
+Simple-TTS 1.4.0   |   Windows x64
 
-1. 完整解压到可写的短路径（例如 D:\SimpleTTS），不要直接在压缩包里运行。
+1. 完整解压到可写的短路径（例如 D:\Simple-TTS），不要直接在压缩包里运行。
 2. 双击「一键启动.bat」。浏览器未打开时访问 http://127.0.0.1:8000 。
 3. 选择「语音设计」，输入一句台词并开始生成，无需参考音频。
 4. 首次生成会联网下载数 GB 的推理依赖及所选模型，请保持窗口开启。
@@ -20,4 +20,4 @@ runtime\python.exe skills\simpletts-agent\scripts\studio.py catalog
 角色、音色和成品分别在 .local-state、role、output 目录中。台词草稿保存在浏览器。
 升级时请另解压到新目录，备份后迁移这三个数据目录，不要覆盖原目录。
 
-项目主页 https://github.com/qingchenyouforcc/Simple-TTS-Workflow
+项目主页 https://github.com/qingchenyouforcc/Simple-TTS

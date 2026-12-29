@@ -1,9 +1,9 @@
 ---
 name: simpletts-agent
-description: 使用本机 Simple TTS Workflow / Simple TTS Studio 的 Agent API 校验多角色台词、同步待确认草稿、提交配音、查询或取消任务并交付 WAV 与 ZIP。用户提到该工作台、SimpleTTS、已有的本地角色或 GPT-SoVITS V2 预设并希望通过 Agent 操作时使用。
+description: 使用本机 Simple-TTS 的 Agent API 校验多角色台词、同步待确认草稿、提交配音、查询或取消任务并交付 WAV 与 ZIP。用户提到该工作台、SimpleTTS、已有的本地角色或 GPT-SoVITS V2 预设并希望通过 Agent 操作时使用。
 ---
 
-# Simple TTS 本机配音
+# Simple-TTS 本机配音
 
 使用技能目录内的 `scripts/studio.py`，只需 Python 3.10+ 标准库。以下命令从技能目录运行，操作用户文件时使用绝对路径。Windows 便携版可用工作台根目录的 `runtime\python.exe` 代替 python。默认访问已启动的 v1.2+ 工作台，端口不同就在子命令前加 `--port 端口号`。仅连接 127.0.0.1。连接失败时先核对服务和端口。
 
