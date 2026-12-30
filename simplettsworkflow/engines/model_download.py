@@ -52,7 +52,6 @@ def configure_huggingface_downloads() -> HuggingFaceDownloadSettings:
     offline = _env_bool("HF_HUB_OFFLINE", False)
 
     # huggingface_hub reads timeout variables at import time.
-    os.environ.setdefault("HF_ENDPOINT", endpoint)
     os.environ.setdefault("HF_HUB_ETAG_TIMEOUT", str(etag_timeout))
     os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", str(download_timeout))
     return HuggingFaceDownloadSettings(
@@ -188,6 +187,13 @@ def resolve_huggingface_model(model_id_or_path: str) -> str:
                 logger.info("Using cached model snapshot: repo=%s path=%s", repo, directory)
                 return str(directory)
 
+    if repo in _REQUIRED and _env_bool("SIMPLETTS_HF_CACHE_FIRST", True):
+        from .model_sources import resolve_replica
+
+        replica = resolve_replica(repo, settings)
+        if replica:
+            return replica
+
     def fetch(endpoint: str) -> str:
         path = snapshot_download(repo_id=repo, endpoint=endpoint, etag_timeout=settings.etag_timeout,
                                  max_workers=settings.max_workers, local_files_only=settings.offline)
@@ -208,6 +214,13 @@ def resolve_huggingface_file(repo_id: str, filename: str, *, revision: str | Non
         if isinstance(cached, str) and _present(Path(cached)):
             logger.info("Using cached model file: repo=%s file=%s", repo_id, filename)
             return cached
+
+    if not revision and local_dir is None and _env_bool("SIMPLETTS_HF_CACHE_FIRST", True):
+        from .model_sources import resolve_replica
+
+        replica = resolve_replica(repo_id, settings, filename)
+        if replica:
+            return replica
 
     def fetch(endpoint: str) -> str:
         return hf_hub_download(

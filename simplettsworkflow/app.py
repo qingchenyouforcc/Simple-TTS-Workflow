@@ -47,7 +47,7 @@ from .presets.voice import VoicePreset, find_voice_preset, load_voice_presets
 
 configure_application_logging()
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Simple-TTS", version="1.6.0")
+app = FastAPI(title="Simple-TTS", version="1.6.1")
 app.include_router(settings_router)
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 service = QwenTTSService()

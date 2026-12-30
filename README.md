@@ -4,12 +4,12 @@
 
 Simple-TTS 是一个在本机运行的多角色配音工作台。你可以用文字设计声音，也可以用已获授权的录音克隆音色。给角色分配台词后，工作台会逐句生成 WAV。哪句没读好，就单独补录，试听几个版本后再定稿。
 
-**[下载 Windows x64 便携版 v1.6.0](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.0/SimpleTTS-1.6.0-windows-x64.zip)** · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.0/SimpleTTS-1.6.0-windows-x64.zip.sha256) · [全部版本](https://github.com/qingchenyouforcc/Simple-TTS/releases) · [升级与备份](docs/migration.md)
+**[下载 Windows x64 便携版 v1.6.1](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/SimpleTTS-1.6.1-windows-x64.zip)** · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/SimpleTTS-1.6.1-windows-x64.zip.sha256) · [全部版本](https://github.com/qingchenyouforcc/Simple-TTS/releases) · [升级与备份](docs/migration.md)
 
 [快速开始](#快速开始) · [源码运行](#从源码运行) · [选择配音模式](#选择配音模式) · [多角色配音](#多角色配音) · [试听与导出](#试听与导出) · [Agent 自动配音](#agent-自动配音) · [常见问题](#常见问题)
 
 > [!TIP]
-> [v1.6.0 发布说明](https://github.com/qingchenyouforcc/Simple-TTS/releases/tag/v1.6.0) · 工作台现可显示模型下载百分比，并支持在[本机模型与设备](docs/reference.md#本机模型与设备)中配置显卡、模型路径和下载源。
+> [v1.6.1 发布说明](https://github.com/qingchenyouforcc/Simple-TTS/releases/tag/v1.6.1) · 内置模型支持[自动选源](docs/reference.md#hugging-face-下载)。Windows 便携版下载 PyTorch 时会测速、分段并行下载，遇到中断可从断点继续。
 
 ## 快速开始
 
@@ -17,7 +17,7 @@ Simple-TTS 是一个在本机运行的多角色配音工作台。你可以用文
 
 ### Windows 便携版
 
-1. 下载上方的 `SimpleTTS-1.6.0-windows-x64.zip`，完整解压到可写目录，例如 `D:\Simple-TTS`。便携版已包含 Python 和 uv，GitHub 的 **Source code** 压缩包只含源码。
+1. 下载上方的 `SimpleTTS-1.6.1-windows-x64.zip`，完整解压到可写目录，例如 `D:\Simple-TTS`。便携版已包含 Python 和 uv，GitHub 的 **Source code** 压缩包只含源码。
 2. 双击 **一键启动.bat**。浏览器会自动打开 [本机工作台](http://127.0.0.1:8000/)。如未打开，可手动访问该地址。
 3. 保留终端窗口，继续下面的[第一次试音](#第一次试音)。首次生成还要准备数 GB 的推理依赖，可在工作台和终端查看进度。结束使用时按 `Ctrl+C` 停止服务。
 
@@ -99,7 +99,7 @@ uv run --locked python main.py --open-browser
 
 在 **Agent** 页核对角色和台词，再点击 **开始配音**。任务在本机服务中执行，关闭浏览器仍会继续。重启服务会清空任务队列和待确认草稿，已生成的文件可从输出库找回。
 
-[下载独立 Agent Skill v1.6.0](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.0/simpletts-agent-1.6.0.zip) · [完整脚本与调用示例](docs/agent-api.md) · [本机交互文档](http://127.0.0.1:8000/docs#/Agent) · [OpenAPI](http://127.0.0.1:8000/openapi.json)
+[下载独立 Agent Skill v1.6.1](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/simpletts-agent-1.6.1.zip) · [Skill 校验文件](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/simpletts-agent-1.6.1.zip.sha256) · [完整脚本与调用示例](docs/agent-api.md) · [本机交互文档](http://127.0.0.1:8000/docs#/Agent) · [OpenAPI](http://127.0.0.1:8000/openapi.json)
 
 ## 常见问题
 
@@ -113,7 +113,7 @@ uv run --locked python main.py --open-browser
 
 **首次生成很慢，或模型下载失败怎么办？**
 
-查看启动窗口，确认正在安装推理依赖还是下载模型。检查网络和剩余空间后重新生成。遇到 Hugging Face 连接或 SSL 错误，可[切换下载源](docs/reference.md#hugging-face-下载)或[指定本地模型](docs/reference.md#模型与运行参数)。
+默认[自动筛选下载源](docs/reference.md#hugging-face-下载)。如需关闭，请在项目根目录的 `.env` 中设置 `SIMPLETTS_AUTO_SOURCE=0` 后重启。查看启动窗口，确认正在安装推理依赖还是下载模型。检查网络和剩余空间后重新生成。遇到 Hugging Face 连接或 SSL 错误，可[切换下载源](docs/reference.md#hugging-face-下载)或[指定本地模型](docs/reference.md#模型与运行参数)。
 
 **为什么启动后仍是旧界面？**
 
@@ -121,7 +121,7 @@ uv run --locked python main.py --open-browser
 
 ## 开发与配置
 
-**v1.6.0** 在「偏好设置」中新增[本机模型与设备](docs/reference.md#本机模型与设备)，支持配置合成显卡、情绪分析设备、模型路径和下载源，也可从项目根目录的 `.env` 读取配置。首次生成时，工作台会显示正在安装的依赖包，模型下载按实际字节显示百分比和平均速度。
+在「偏好设置」中打开[本机模型与设备](docs/reference.md#本机模型与设备)，支持配置合成显卡、情绪分析设备、模型路径和下载源，也可从项目根目录的 `.env` 读取配置。首次生成时，工作台会显示正在安装的依赖包，模型下载按实际字节显示百分比和平均速度。
 
 后端使用 FastAPI，页面使用 Jinja 模板和原生 JavaScript 模块，无需前端构建。服务默认只监听 `127.0.0.1:8000`，没有用户认证，请勿直接暴露到公网。
 

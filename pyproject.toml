@@ -1,6 +1,6 @@
 [project]
 name = "simple-tts"
-version = "1.6.0"
+version = "1.6.1"
 description = "Local multi-role dubbing studio for VoxCPM2, Qwen3-TTS and GPT-SoVITS V2."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
@@ -75,3 +75,6 @@ requires-dist = [
     "pypinyin", "pyyaml", "split-lang", "tokenizers", "ToJyutping", "torch", "tqdm",
     "wordsegment", "python-mecab-ko; sys_platform != 'win32'", "eunjeon; sys_platform == 'win32'",
 ]
+
+[tool.setuptools.package-data]
+"simplettsworkflow.engines" = ["model_files.json"]
