@@ -9,6 +9,7 @@
     </div>
   </div>
 
+  <input name="persona" type="hidden" />
   <input id="scene-dubbing-mode" name="scene_dubbing_mode" type="hidden" value="auto" />
   <div class="scene-mode-panel" data-mode-group="scene_dubbing" hidden>
     <div class="subheading">
@@ -45,6 +46,7 @@
       <button type="button" id="role-export" title="将全部角色的台词另存为 TXT">导出</button>
       <button type="button" id="role-remove" title="移除当前角色">移除</button>
     </div>
+    <button type="button" id="director-open">剧本与情绪导演</button>
     <p id="scene-mode-help" class="field-help">
       每个非空行作为一条原句，由 Qwen 自动识别情绪和表达方式。
     </p>

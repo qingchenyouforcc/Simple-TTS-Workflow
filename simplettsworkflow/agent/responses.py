@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 
 class CharacterInfo(BaseModel):
+    persona: str = ""
     id: str
     name: str
     engine: str
@@ -21,6 +22,11 @@ class PlannedLine(BaseModel):
     text: str
     mode: str
     style: str
+    persona: str = ""
+    description: str = ""
+    keywords: list[str] = Field(default_factory=list)
+    instruction: str = ""
+    locked: bool = False
 
 
 class Preview(BaseModel):

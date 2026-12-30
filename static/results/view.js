@@ -20,7 +20,16 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
   let count = 3;
   const filter = get("review-filter");
   filter.onclick = () => { filter.ariaPressed = String(filter.ariaPressed !== "true"); draw(); };
-  const groupsInWorkspace = () => batches.flatMap(batch => batch.resultGroups);
+  function groupsInWorkspace() {
+    const sets = new Map();
+    for (const batch of batches) {
+      const key = batch.resultGroups[0]?.scriptBatch || batch;
+      if (!sets.has(key)) sets.set(key, []);
+      sets.get(key).push(...batch.resultGroups);
+    }
+    return Array.from(sets.values()).flatMap(groups => groups[0]?.scriptBatch
+      ? groups.sort((a, b) => a.scriptIndex - b.scriptIndex) : groups);
+  }
   const review = createReview(groupsInWorkspace, refreshReview, saveReviews, {
     busy: () => busy, regenerateOnce, applyRecommendations,
     captureScope() {
@@ -60,7 +69,7 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
   function row(group) {
     const listening = preview.index(group);
     const { item, analysis } = group.versions[listening];
-    const card = track(item, group.index, showToast);
+    const card = track(item, group.scriptIndex ?? group.index, showToast);
     const copy = card.querySelector(".recording-copy");
     copy.append(node("details", "", "review-detail"));
     if (analysis) {
@@ -113,7 +122,7 @@ export function createResults({ select, applyRecommendations, regenerateOnce, re
 
   let visible = [];
   function draw(changedGroup, append = false, reviewOnly = false) {
-    const groups = batches.flatMap(batch => batch.resultGroups);
+    const groups = groupsInWorkspace();
     tabs.render(groups);
     const query = search.value.trim().toLowerCase();
     const scoped = groups.filter(group => tabs.includes(group));

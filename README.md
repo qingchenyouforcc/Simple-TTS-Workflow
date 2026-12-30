@@ -4,12 +4,12 @@
 
 Simple-TTS 是一个在本机运行的多角色配音工作台。你可以用文字设计声音，也可以用已获授权的录音克隆音色。给角色分配台词后，工作台会逐句生成 WAV。哪句没读好，就单独补录，试听几个版本后再定稿。
 
-**[下载 Windows x64 便携版 v1.6.1](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/SimpleTTS-1.6.1-windows-x64.zip)** · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/SimpleTTS-1.6.1-windows-x64.zip.sha256) · [全部版本](https://github.com/qingchenyouforcc/Simple-TTS/releases) · [升级与备份](docs/migration.md)
+**[下载 Windows x64 便携版 v1.7.0](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.7.0/SimpleTTS-1.7.0-windows-x64.zip)** · [SHA-256 校验文件](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.7.0/SimpleTTS-1.7.0-windows-x64.zip.sha256) · [全部版本](https://github.com/qingchenyouforcc/Simple-TTS/releases) · [升级与备份](docs/migration.md)
 
 [快速开始](#快速开始) · [源码运行](#从源码运行) · [选择配音模式](#选择配音模式) · [多角色配音](#多角色配音) · [试听与导出](#试听与导出) · [Agent 自动配音](#agent-自动配音) · [常见问题](#常见问题)
 
 > [!TIP]
-> [v1.6.1 发布说明](https://github.com/qingchenyouforcc/Simple-TTS/releases/tag/v1.6.1) · 内置模型支持[自动选源](docs/reference.md#hugging-face-下载)。Windows 便携版下载 PyTorch 时会测速、分段并行下载，遇到中断可从断点继续。
+> [v1.7.0 发布说明](https://github.com/qingchenyouforcc/Simple-TTS/releases/tag/v1.7.0) · 新增[上下文感知导演](docs/studio.md#上下文感知导演)，可按出场顺序编辑多角色对白，在合成前单独分析、调整并锁定情绪指令。
 
 ## 快速开始
 
@@ -17,7 +17,7 @@ Simple-TTS 是一个在本机运行的多角色配音工作台。你可以用文
 
 ### Windows 便携版
 
-1. 下载上方的 `SimpleTTS-1.6.1-windows-x64.zip`，完整解压到可写目录，例如 `D:\Simple-TTS`。便携版已包含 Python 和 uv，GitHub 的 **Source code** 压缩包只含源码。
+1. 下载上方的 `SimpleTTS-1.7.0-windows-x64.zip`，完整解压到可写目录，例如 `D:\Simple-TTS`。便携版已包含 Python 和 uv，GitHub 的 **Source code** 压缩包只含源码。
 2. 双击 **一键启动.bat**。浏览器会自动打开 [本机工作台](http://127.0.0.1:8000/)。如未打开，可手动访问该地址。
 3. 保留终端窗口，继续下面的[第一次试音](#第一次试音)。首次生成还要准备数 GB 的推理依赖，可在工作台和终端查看进度。结束使用时按 `Ctrl+C` 停止服务。
 
@@ -64,7 +64,7 @@ uv run --locked python main.py --open-browser
 
 ## 多角色配音
 
-假设林夏在灯塔发出呼叫，阿澈从船上回应。手动配音时，把每个人的话写在各自的角色标签下。希望按「林夏 → 阿澈 → 林夏」的顺序提交整段对白时，可直接用 [Agent 脚本](docs/agent-api.md#多角色脚本)。
+**v1.7.0**新增[上下文感知导演](docs/studio.md#上下文感知导演)。在「情景配音 → 剧本与情绪导演」里按出场顺序粘贴对白，AI 会参考说话人、人设和前三句台词。可以先分析、修改并锁定指令，再选音色合成。也可按角色填写台词，或用 [Agent 脚本](docs/agent-api.md#多角色脚本) 保留出场顺序。
 
 1. 在 **音色预设** 中上传参考录音，填写逐字稿并保存。多个角色可以共用一个预设。用声音设计模式时可跳过这一步。
 2. 在 **角色** 中新建「林夏」，选择模式和音色，保存后点击「加入工作台」。用同样的方法添加「阿澈」。
@@ -99,7 +99,7 @@ uv run --locked python main.py --open-browser
 
 在 **Agent** 页核对角色和台词，再点击 **开始配音**。任务在本机服务中执行，关闭浏览器仍会继续。重启服务会清空任务队列和待确认草稿，已生成的文件可从输出库找回。
 
-[下载独立 Agent Skill v1.6.1](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/simpletts-agent-1.6.1.zip) · [Skill 校验文件](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/simpletts-agent-1.6.1.zip.sha256) · [完整脚本与调用示例](docs/agent-api.md) · [本机交互文档](http://127.0.0.1:8000/docs#/Agent) · [OpenAPI](http://127.0.0.1:8000/openapi.json)
+[下载独立 Agent Skill v1.7.0](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.7.0/simpletts-agent-1.7.0.zip) · [Skill 校验文件](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.7.0/simpletts-agent-1.7.0.zip.sha256) · [完整脚本与调用示例](docs/agent-api.md) · [本机交互文档](http://127.0.0.1:8000/docs#/Agent) · [OpenAPI](http://127.0.0.1:8000/openapi.json)
 
 ## 常见问题
 

@@ -24,7 +24,7 @@ WEIGHT_LIMIT = 1024 * MB
 WEIGHTS = {"gpt_weights": ".ckpt", "sovits_weights": ".pth"}
 LEGACY = "SimpleTTSWorkflow/1"
 WITH_MODELS = "SimpleTTSWorkflow/2"
-OPTIONS = {"ref_text", "emotion_instruction", "design_ref_text", "language", "prompt_lang", "text_lang", "v2Preset"}
+OPTIONS = {"persona", "ref_text", "emotion_instruction", "design_ref_text", "language", "prompt_lang", "text_lang", "v2Preset"}
 
 
 class Selection(BaseModel):

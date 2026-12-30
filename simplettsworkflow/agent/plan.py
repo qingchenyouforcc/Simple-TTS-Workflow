@@ -4,6 +4,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .director import Direction
 from ..desktop.folder_picker import ASSET_TYPES
 from ..engines.emotion import EmotionAnalysis
 from ..engines.gpt_sovits import LANGUAGES, local_file
@@ -14,20 +15,19 @@ from ..presets.characters import character_root, list_characters, read_character
 from ..presets.voice import load_voice_presets, voice_id
 
 
-class Line(BaseModel):
+class Line(Direction):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     character: str = Field("", max_length=48, description="本地角色名或角色 ID")
     voice: str = Field("", max_length=48, description="普通音色名，使用 VoxCPM2 可控克隆")
     v2: str = Field("", max_length=80, description="GPT-SoVITS V2 预设名")
-    text: str = Field(min_length=1, max_length=4000)
     style: str = Field("", max_length=500, description="语气或情景配音的直接表演指令")
 
     @model_validator(mode="after")
     def validate_line(self):
         if sum(map(bool, (self.character, self.voice, self.v2))) != 1:
             raise ValueError("每句请选择且仅选择 character、voice、v2 中的一项。")
-        if len(self.text.splitlines()) != 1:
-            raise ValueError("每个 text 只能填写一句台词，多句请拆成多个数组元素。")
+        if self.style and self.instruction:
+            raise ValueError("style 和 instruction 只能填一项。")
         return self
 
 
@@ -68,7 +68,7 @@ class Speakers:
 
     def catalog(self):
         return {
-            "characters": [{k: r[k] for k in ("id", "name", "engine")} for r in self.characters],
+            "characters": [{k: r[k] for k in ("id", "name", "engine")} | {"persona": r["options"].get("persona", "")} for r in self.characters],
             "voices": list(self.voices),
             "v2": list(self.v2),
         }
@@ -120,11 +120,11 @@ class Speakers:
         if mode == "voice_design_then_clone" and not opts.get("design_ref_text", "").strip():
             raise ValueError("角色缺少设计参考文本。")
         if mode == "scene_dubbing":
-            style = line.style
+            style = line.instruction or line.style
             if style and not 2 <= len(style) <= 160:
                 raise ValueError("情景配音的直接指令需为 2 至 160 字。")
         return GenerationJob(
-            role_output=RoleOutput(name), mode=mode, texts=[], style=style,
+            role_output=RoleOutput(name), mode=mode, texts=[], style=style, persona=opts.get("persona", ""),
             ref_audio_path=reference, ref_text=ref_text, language=opts.get("language") or "Auto",
             design_ref_text=opts.get("design_ref_text", ""), gpt=gpt, sovits=sovits_path,
             prompt_lang=opts.get("prompt_lang") or "auto", text_lang=opts.get("text_lang") or "auto",
@@ -133,26 +133,34 @@ class Speakers:
     def plan(self, script: Script) -> Plan:
         lines, parts = [], []
         resolved = {}
+        history = []
         previous = None
         for index, line in enumerate(script.lines, 1):
-            key = (line.character, line.voice, line.v2, line.style)
+            key = (line.character, line.voice, line.v2, line.style, line.instruction)
             if key not in resolved:
                 try:
                     resolved[key] = self.resolve(line)
                 except ValueError as exc:
                     raise ValueError(f"第 {index} 句：{exc}") from exc
             job = resolved[key]
+            if job.mode != "scene_dubbing" and (line.instruction or line.persona or line.description or line.keywords):
+                raise ValueError(f"第 {index} 句：导演字段仅用于情景配音角色。")
             lines.append(dict(index=index, role=job.role_output.name, mode=job.mode,
-                              text=line.text, style=job.style))
+                              text=line.text, style=job.style, instruction=line.instruction, locked=line.locked,
+                              description=line.description, keywords=line.keywords, persona=line.persona or job.persona))
             # Publish short sections in script order and allow cancellation between them.
             if previous != key or len(parts[-1].texts) >= 8:
-                parts.append(replace(job, texts=[], cfg_value=script.cfg_value,
+                parts.append(replace(job, texts=[], director_inputs=[], cfg_value=script.cfg_value,
                                      inference_timesteps=script.inference_timesteps,
                                      normalize=script.normalize, denoise=script.denoise,
                                      reused_analyses=[] if job.mode == "scene_dubbing" and job.style else None))
             part = parts[-1]
             part.texts.append(line.text)
             if part.reused_analyses is not None:
-                part.reused_analyses.append(EmotionAnalysis(len(part.texts), line.text, part.style))
+                part.reused_analyses.append(EmotionAnalysis(len(part.texts), line.text, part.style,
+                                                            line.description or None, tuple(line.keywords)))
+            elif part.mode == "scene_dubbing":
+                part.director_inputs.append(line.cue(len(part.texts), part.role_output.name, history, part.persona))
+            history.append((part.role_output.name, line.text))
             previous = key
         return Plan(lines, parts)

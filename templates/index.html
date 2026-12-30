@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="{{ asset_base }}/results/results.css" />
     <link rel="stylesheet" href="{{ asset_base }}/voices/library.css" />
     <link rel="stylesheet" href="{{ asset_base }}/agent.css" />
+    <link rel="stylesheet" href="{{ asset_base }}/studio/director.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -70,6 +71,7 @@
 
     {% include "views/packages.html" %}
     {% include "studio/assets.html" %}
+    {% include "studio/director.html" %}
     {% from "studio/voice.html" import voice_form %}
     <dialog id="voice-dialog" aria-labelledby="voice-title">{{ voice_form("voice") }}</dialog>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>

@@ -8,6 +8,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from simplettsworkflow.agent.director import AnalysisJob
+from simplettsworkflow.engines.emotion import EmotionAnalysis
 from simplettsworkflow.agent.routes import agent_router
 from simplettsworkflow.engines.tts import GeneratedAudio, GenerationResult, QwenTTSService
 from simplettsworkflow.generation.progress import report
@@ -30,6 +32,8 @@ def studio(tmp_path):
 
     def run(job):
         calls.append(job)
+        if isinstance(job, AnalysisJob):
+            return [EmotionAnalysis(cue.index, cue.text, "轻声反问") for cue in job.cues]
         report("合成语音", 1)
         if job.texts[0] == "等待":
             started.set()
@@ -192,3 +196,51 @@ def test_agent_uses_real_dispatch_and_metadata(monkeypatch, tmp_path):
         item = wait_for(api, response.json()["id"], "completed")["items"][0]
         assert store.resolve(item["candidate_id"]).read_bytes() == b"synthetic audio"
         assert item["url"].startswith("/outputs/")
+
+
+def test_standalone_director_uses_locked_and_context_only_history(studio):
+    api, calls, _, _ = studio
+    api.post("/api/characters", data={"config": json.dumps(dict(
+        name="晓晴", engine="scene_dubbing", options={"persona": "嘴硬心软"}))}).raise_for_status()
+    saved = next(role for role in api.get(BASE + "/catalog").json()["characters"] if role["name"] == "晓晴")
+    assert saved["persona"] == "嘴硬心软"
+    lines = [
+        {"speaker": "甲", "text": "旧台词", "context_only": True},
+        {"character": "旁白", "text": "第一句", "context_only": True},
+        {"speaker": "乙", "text": "第二句", "locked": True, "instruction": "不许改"},
+        {"speaker": "甲", "text": "第三句", "context_only": True},
+        {"character": saved["id"], "text": "是吗", "description": "怀疑", "keywords": ["克制"], "instruction": "旧指令"},
+    ]
+    response = api.post(BASE + "/analyze", json={"lines": lines})
+    response.raise_for_status()
+    result = response.json()["lines"]
+    assert [line["instruction"] for line in result] == ["", "", "不许改", "", "轻声反问"]
+    assert len(calls) == 1
+    cue, = calls[0].cues
+    assert (cue.index, cue.persona, cue.speaker) == (5, "嘴硬心软", "晓晴")
+    assert cue.previous == (("旁白", "第一句"), ("乙", "第二句"), ("甲", "第三句"))
+    assert cue.keywords == ("克制",) and cue.description == "怀疑"
+    assert api.post(BASE + "/analyze", json={"lines": lines[:-1]}).is_success
+    assert len(calls) == 1 and not api.get(JOBS).json()["jobs"]
+    for bad in ({"locked": True}, {"character": "不存在"}, {"character": "旁白", "speaker": "甲"},
+                {"persona": "字" * 201}, {"keywords": [""]}, {"instruction": "字" * 161}):
+        assert api.post(BASE + "/analyze", json={"lines": [{"text": "你好", **bad}]}).status_code == 422
+    assert api.post(BASE + "/analyze", headers={"X-Studio-Agent": ""}, json={"lines": lines}).status_code == 403
+
+
+def test_director_keeps_cross_role_history_across_agent_sections(studio):
+    api, calls, _, _ = studio
+    lines = [
+        {"voice": "甲", "text": "你迟到了。"},
+        {"character": "旁白", "text": "他笑了。", "instruction": "压低声音", "locked": True},
+        {"character": "旁白", "text": "是吗？", "persona": "倔强", "description": "反讽", "keywords": ["轻笑"]},
+    ]
+    response = api.post(JOBS, json={"lines": lines})
+    response.raise_for_status()
+    result = wait_for(api, response.json()["id"], "completed")
+    assert result["lines"][1]["locked"] and result["lines"][1]["instruction"] == "压低声音"
+    assert calls[1].reused_analyses[0].instruction == "压低声音"
+    cue, = calls[2].director_inputs
+    assert cue.index == 1 and cue.previous == (("甲", "你迟到了。"), ("旁白", "他笑了。"))
+    assert cue.persona == "倔强" and cue.keywords == ("轻笑",)
+    assert api.post(JOBS, json={"lines": [{"voice": "甲", "text": "你好", "instruction": "轻声"}]}).status_code == 422

@@ -16,7 +16,7 @@ export function bindRoleWorkspace({ form, restoreUpload, openVoice, refresh, not
   let ordinary;
   let lastRole;
   let restoring = false;
-  const optionNames = ["ref_text", "emotion_instruction", "design_ref_text", "language",
+  const optionNames = ["persona", "ref_text", "emotion_instruction", "design_ref_text", "language",
     "prompt_lang", "text_lang", "gpt_weights", "sovits_weights", "ref_audio_path"];
   const v2 = byId("v2-preset");
 

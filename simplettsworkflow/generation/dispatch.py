@@ -28,6 +28,8 @@ class GenerationJob:
     mode: str
     texts: list[str]
     style: str = ""
+    persona: str = ""
+    director_inputs: list[AssistedSceneInput] | None = None
     language: str = "Auto"
     ref_audio_path: Path | None = None
     ref_text: str = ""
@@ -77,6 +79,8 @@ class GenerationJob:
         if self.mode == MODE_SCENE_DUBBING:
             if self.reused_analyses is not None:
                 options["reused_analyses"] = self.reused_analyses
+            elif self.director_inputs:
+                options["reused_analyses"] = service.emotion_analyzer.analyze_directed(self.director_inputs)
             return service.generate_scene_dubbing(
                 ref_audio_path=self.ref_audio_path, scene_dubbing_mode=self.scene_mode,
                 assisted_inputs=self.assisted_inputs, **options,

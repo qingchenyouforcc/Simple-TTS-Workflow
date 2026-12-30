@@ -184,6 +184,8 @@ class JobQueue:
                     items.append(dict(data, index=index, role=output.name))
             with self.lock:
                 task.output_batch = Path(result.output_dir).parent.name
+                for analysis in getattr(result, "emotion_analyses", ()):
+                    task.plan.lines[len(task.items) + analysis.index - 1]["instruction"] = analysis.instruction
                 task.items.extend(items)
                 task.section_size = 0
         with self.lock:

@@ -2,6 +2,7 @@ import { resolveVoice, selectReference } from "../voices/lookup.js";
 import { bindPackages } from "../script/packages.js";
 import { bindVoiceLibrary } from "../voices/library.js";
 import { bindVoiceEditor } from "../voices/editor.js";
+import { bindDirector } from "./director.js";
 import { roleLines } from "../script/roles.js";
 import { bindRoleWorkspace } from "../script/workspace.js";
 import { applyAssetPath, bindAssetPickers, bindSovitsPresets } from "./assets.js";
@@ -87,6 +88,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
   const roles = bindRoleWorkspace({
     form, restoreUpload, openVoice, refresh: updateModeUI, notify: showToast, onRoleChange,
   });
+  const director = bindDirector(form, roles, showToast);
   const updateLibrary = bindVoiceLibrary({form, presets: () => voicePresets, registerVoice, notify: showToast});
   bindPackages({
     notify: showToast,
@@ -337,10 +339,10 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
         : "每条写原句、情感描述、keyword：关键词三行，多条之间空一行。";
       replaceBatchTip("三行一组", "每个有效条目会输出一个 WAV 文件。");
     } else {
-      modeNote.textContent = "Qwen3.5 会逐行理解文本情景并自动设计情绪与表达，再由 VoxCPM2 使用指定音色完成配音。";
+      modeNote.textContent = "Qwen3.5 会结合前文设计每句的情绪与表达，再由 VoxCPM2 使用指定音色完成配音。";
       targetLabelText.textContent = "目标文本";
       targetTexts.placeholder = "在这里输入或粘贴台词…";
-      sceneModeHelp.textContent = "每个非空行作为一条原句，由 Qwen 自动识别情绪和表达方式。";
+      sceneModeHelp.textContent = "每行一句。Qwen 参考前三句对白，也可打开导演面板先分析再修改。";
       replaceBatchTip("批量生成", "每个非空行会输出一个 WAV 文件。");
     }
   }
@@ -516,7 +518,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
       fields[field.name] = field.type === "checkbox" ? field.checked : field.value;
     }
     return {
-      ...roles.captureDraft(), fields, manualRefText, activePresetName,
+      ...roles.captureDraft(), director: director.capture(), fields, manualRefText, activePresetName,
       sovitsTranscript, otherTranscript, sovitsAudio, otherAudio,
       v2Preset: document.querySelector("#v2-preset").value,
     };
@@ -542,6 +544,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     if (picker.selectedIndex < 0) picker.value = "";
     const missing = [draft.ordinary, ...draft.roles].filter(entry =>
       entry.preset && !resolveVoice(voicePresets, entry));
+    director.restore(draft.director);
     roles.restoreDraft(draft);
     form.elements.emotion_instruction.dispatchEvent(new Event("input"));
     if (missing.length) showToast("部分音色预设不可用，请检查音色后再生成");
@@ -555,7 +558,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     if (!submit.disabled) status.hidden = true;
   });
   return {
-    ready, captureDraft, restoreDraft,
+    ready, captureDraft, restoreDraft, direct: director.direct,
     validate: validateForm,
     roleEntries: roles.entries,
     roles: roles.roles,
@@ -563,7 +566,7 @@ export function createStudioForm(form, startMode, showToast, onRoleChange) {
     setFontSize,
     busy(value) {
       submit.disabled = value;
-      for (const control of form.querySelectorAll("#generate-all, #studio-voice, #sidebar-open, .scene-mode-switch button, #role-bar button")) {
+      for (const control of form.querySelectorAll("#generate-all, #studio-voice, #sidebar-open, .scene-mode-switch button, #role-bar button, #director-open")) {
         control.disabled = value;
       }
       submit.classList.toggle("is-loading", value);

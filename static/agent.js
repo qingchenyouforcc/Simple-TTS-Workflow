@@ -72,7 +72,7 @@ export function bindAgent(notify, openLibrary, results) {
     const copy = node("div", "", "recording-copy");
     const meta = node("div", "", "track-meta");
     meta.append(node("b", line.role), node("span", modeMeta[line.mode]?.title || line.mode));
-    if (line.style) meta.append(node("span", line.style));
+    if (line.instruction || line.style) meta.append(node("span", line.instruction || line.style));
     copy.append(node("strong", line.text), meta);
     row.append(node("span", String(line.index).padStart(2, "0"), "track-index"), copy, node("span", "", "track-player"));
     return row;
@@ -92,7 +92,7 @@ export function bindAgent(notify, openLibrary, results) {
       row.dataset.url = selected.url;
       const line = job.lines[item.index - 1];
       row.querySelector(".track-meta").append(node("span", modeMeta[line.mode]?.title || line.mode));
-      if (line.style) row.querySelector(".track-meta").append(node("span", line.style));
+      if (line.instruction || line.style) row.querySelector(".track-meta").append(node("span", line.instruction || line.style));
       lines.children[item.index - 1].replaceWith(row);
     }
     if (shown?.id !== job.id || shown.status !== job.status || offset !== job.completed) {

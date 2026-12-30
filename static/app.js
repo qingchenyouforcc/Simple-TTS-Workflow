@@ -22,6 +22,7 @@ const generation = createGeneration({
     changed: (batch, group) => agent.changed(batch, group),
   },
   getRoles: () => studio.roles,
+  direct: jobs => studio.direct(jobs),
   request: requestWithProgress,
   notify: showToast,
   onDirty: () => scheduleSave(),

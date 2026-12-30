@@ -26,7 +26,7 @@ export function splitInputs(data) {
 }
 
 export function createGeneration({
-  getRoles = () => [], linked, storage = resultStorage, onDirty, request = fetch, onChange, onBusy, onStatus: setResultState, notify: showToast,
+  direct, getRoles = () => [], linked, storage = resultStorage, onDirty, request = fetch, onChange, onBusy, onStatus: setResultState, notify: showToast,
 }) {
   const state = {
     resultGroups: [], lastGenerationData: null, generationInProgress: false,
@@ -170,13 +170,21 @@ export function createGeneration({
     let outputBatch;
     let count = 0;
     try {
-      for (const [index, { role, data }] of jobs.entries()) {
+      if (direct) {
+        setResultState("loading", "正在准备剧本", "请保持页面开启");
+        await direct(jobs);
+      }
+      for (const [index, { role, data, scriptIndices }] of jobs.entries()) {
         setResultState("loading", (index + 1) + "/" + jobs.length + " · 正在生成 " + role.name,
           "请保持页面开启", { processed: index, total: jobs.length });
         try {
           if (outputBatch) data.set("output_batch", outputBatch);
           const result = await runRole(data, role.name);
           outputBatch ||= result.outputBatch;
+          if (scriptIndices) result.batch.resultGroups.forEach((group, i) => {
+            group.scriptIndex = scriptIndices[i];
+            group.scriptBatch = outputBatch;
+          });
           batches.set(role, result.batch);
           count += result.batch.resultGroups.length;
           if (workspace === role) {
@@ -190,6 +198,8 @@ export function createGeneration({
       const label = (jobs.length - errors.length) + "/" + jobs.length + " 个角色完成，共 " + count + " 条音频";
       setResultState(errors.length ? "error" : "success", label, errors.join("\n"));
       showToast(label + (errors.length ? "，请检查失败角色" : "，可在输出库查看"));
+    } catch (error) {
+      setResultState("error", "剧本分析失败", error.message);
     } finally {
       setLoading(false);
     }
@@ -204,6 +214,7 @@ export function createGeneration({
     setResultState("loading", "正在生成", generationHint(data, appending));
 
     try {
+      if (direct && !appending) await direct([{ role: workspace === plain ? null : workspace, data }]);
       const { batch } = await runRole(data, role, appending ? target.resultGroups : null);
       Object.assign(target, batch);
       changed();

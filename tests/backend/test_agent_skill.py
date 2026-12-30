@@ -56,6 +56,10 @@ def test_skill_workflow(tmp_path):
             (tmp_path / "对白.txt").write_text("开场\n\n结尾", encoding="utf-8-sig")
             text = ("对白.txt", "--character", "旁白")
             assert len(cli("validate", *text)["lines"]) == 2
+            (tmp_path / "scene.json").write_text(json.dumps({"lines": [
+                {"speaker": "临时", "text": "你好", "locked": True, "instruction": "轻声"}
+            ]}))
+            assert cli("analyze", "scene.json")["lines"][0]["instruction"] == "轻声"
             assert not cli("list")["jobs"]
             draft = cli("draft", *text, "--request-id", "demo")
             assert draft["status"] == "draft" and not calls

@@ -12,7 +12,7 @@ ACTIVE = {"queued", "running", "cancelling"}
 
 
 def call(port, path, body=None, *, post=False):
-    conn = HTTPConnection("127.0.0.1", port, timeout=40)
+    conn = HTTPConnection("127.0.0.1", port, timeout=1800 if path == "/analyze" else 40)
     try:
         data = json.dumps(body, ensure_ascii=False, allow_nan=False).encode() if body is not None else None
         conn.request("POST" if post or data is not None else "GET", "/api/agent/v1" + path,
@@ -35,15 +35,15 @@ def call(port, path, body=None, *, post=False):
 
 def script(args):
     raw = (sys.stdin.buffer.read() if args.file == "-" else Path(args.file).read_bytes()).decode("utf-8-sig")
-    if args.character or args.voice or args.v2:
-        source = next(k for k in ("character", "voice", "v2") if getattr(args, k))
+    source = next((k for k in ("character", "voice", "v2") if getattr(args, k, None)), None)
+    if source:
         body = {"lines": [{source: getattr(args, source), "text": line.strip()}
                           for line in raw.splitlines() if line.strip()]}
     else:
         body = json.loads(raw)
     if not isinstance(body, dict) or "lines" not in body:
         raise ValueError("请提供含 lines 的 JSON 对象，或给纯文本指定 --character、--voice 或 --v2。")
-    if args.command != "validate":
+    if args.command not in ("validate", "analyze"):
         start = args.command == "run"
         if "start" in body and body["start"] is not start:
             raise ValueError("脚本 start 与命令冲突，请核对是否应直接生成。")
@@ -61,8 +61,8 @@ def execute(args):
     cmd, port = args.command, args.port
     if cmd in ("catalog", "list"):
         return call(port, "/catalog" if cmd == "catalog" else "/jobs")
-    if cmd == "validate":
-        return call(port, "/validate", script(args))
+    if cmd in ("validate", "analyze"):
+        return call(port, "/" + cmd, script(args))
     if cmd in ("draft", "run"):
         job = call(port, "/jobs", script(args))
     else:
@@ -98,14 +98,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
     commands = parser.add_subparsers(dest="command", required=True)
-    for cmd in ("catalog", "list", "validate", "draft", "run", "get", "wait", "start", "cancel"):
+    for cmd in ("catalog", "list", "analyze", "validate", "draft", "run", "get", "wait", "start", "cancel"):
         sub = commands.add_parser(cmd)
-        if cmd in ("validate", "draft", "run"):
+        if cmd in ("analyze", "validate", "draft", "run"):
             sub.add_argument("file", help="UTF-8 JSON or text file, - for stdin")
             group = sub.add_mutually_exclusive_group()
-            for key in ("character", "voice", "v2"):
+            for key in (("character",) if cmd == "analyze" else ("character", "voice", "v2")):
                 group.add_argument("--" + key, help="Use this source for each non-empty text line")
-            if cmd != "validate":
+            if cmd not in ("validate", "analyze"):
                 sub.add_argument("--request-id")
         elif cmd not in ("catalog", "list"):
             sub.add_argument("id")

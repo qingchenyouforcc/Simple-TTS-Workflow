@@ -99,7 +99,7 @@ test("Agent recordings preserve order, style, review and manual workspace across
   await results.ready;
   const job = {
     id:"lesson", title:"小课堂", created_at:"2026-12-27", completed:1,
-    lines:[{text:"Hi",style:"warm"}, {text:"No."}, {text:"No.",style:"brief"}],
+    lines:[{text:"Hi",style:"warm"}, {text:"No.",instruction:"轻声"}, {text:"No.",style:"brief"}],
     items:[{index:1,role:"Miyune",filename:"line_001.wav",candidate_id:"one"}],
   };
   assert.ok(results.needs(job));
@@ -117,6 +117,7 @@ test("Agent recordings preserve order, style, review and manual workspace across
   assert.equal(results.current(), undefined);
   results.sync(job, false, true);
   assert.deepEqual(groups.map(g => g.role), ["Miyune","Neuro","Miyune"]);
+  assert.equal(groups[1].versions[0].analysis.instruction, "轻声");
   assert.equal(groups[0].versions[0], first);
   assert.notEqual(first.item.downloadName, groups[2].versions[0].item.downloadName);
   results.sync({...job, id:"older", created_at:"2026-12-26"}, false);

@@ -20,9 +20,9 @@ def lookup(key: str):
 
 
 @contextmanager
-def tracking(key: str, lines: int, analyze: bool):
+def tracking(key: str, lines: int, analyze: bool, *, analysis_only: bool = False):
     # Each analysis and synthesis counts once, plus finalizing the output.
-    total = lines * (2 if analyze else 1) + 1
+    total = lines if analysis_only else lines * (2 if analyze else 1) + 1
 
     processed = 0
 

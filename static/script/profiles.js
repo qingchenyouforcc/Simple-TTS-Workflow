@@ -20,6 +20,7 @@ export function bindProfiles({ form, roles, notify, save, openVoice, sync, apply
   const v2 = get("role-v2");
   const preview = get("role-preview");
   const fields = {
+    persona: get("profile-persona"),
     ref_text: get("profile-transcript"),
     emotion_instruction: get("profile-style"),
     design_ref_text: get("profile-design"),
@@ -117,6 +118,7 @@ export function bindProfiles({ form, roles, notify, save, openVoice, sync, apply
     get("profile-reference").hidden = !visibility.reference_audio.includes(id) || Boolean(usePreset);
     get("role-file-note").textContent = id === "gpt_sovits_v2" && options.ref_audio_path
       ? options.ref_audio_path : file?.name || "未选择文件";
+    fields.persona.parentElement.hidden = !scene;
     fields.ref_text.parentElement.hidden = !visibility.reference_text.includes(id) || Boolean(usePreset);
     fields.emotion_instruction.parentElement.hidden = !visibility.style.includes(id);
     fields.design_ref_text.parentElement.hidden = id !== "voice_design_then_clone";

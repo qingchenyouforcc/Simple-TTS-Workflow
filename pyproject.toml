@@ -1,6 +1,6 @@
 [project]
 name = "simple-tts"
-version = "1.6.1"
+version = "1.7.0"
 description = "Local multi-role dubbing studio for VoxCPM2, Qwen3-TTS and GPT-SoVITS V2."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

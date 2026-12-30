@@ -10,11 +10,12 @@ export function appendAgentTakes(batch, job, reopen = false) {
   }
   for (const item of job.items.slice(offset)) {
     const line = job.lines[item.index - 1];
+    const instruction = line.instruction || line.style;
     const take = labelTake(item, item.role);
     take.downloadName = String(item.index).padStart(2, "0") + "_" + take.downloadName;
     batch.resultGroups.push({
       agentId: job.id, index: item.index, role: item.role, input: line.text, selected: 0,
-      versions: [{ item: take, number: 1, analysis: line.style ? {instruction: line.style} : null }],
+      versions: [{ item: take, number: 1, analysis: instruction ? { instruction, description: line.description, keywords: line.keywords } : null }],
     });
   }
   batch.synced = Math.max(offset, job.items.length);

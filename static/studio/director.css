@@ -1,0 +1,59 @@
+#director-open, #director button {
+  padding: 7px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font-weight: 600; font-size: 13px;
+}
+#director-open, #director #director-analyze, #director button[aria-pressed=true] {
+  background: var(--primary-soft); color: var(--primary); border-color: transparent;
+}
+#director-open { margin-top: 6px; width: 100% }
+#director {
+  width: min(860px, 96vw); height: min(860px, 94dvh); padding: 0;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 18px; font-size: 14px; margin: auto;
+}
+#director[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto }
+#director::backdrop { background: rgb(8 18 12 / 48%) }
+#director header, .director-line, .director-actions, .director-tabs {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+#director header, #director footer { padding: 16px 22px }
+#director h2 { font-size: 18px; margin: 0 auto 0 0 }
+#director label { display: grid; gap: 5px; font-size: 12px; color: var(--text-soft); min-width: 0 }
+#director textarea, #director input:not([type=checkbox]), #director select {
+  border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px;
+  color: var(--text); background: var(--surface); font-size: 14px; min-width: 0; width: 100%;
+}
+#director button:hover:not(:disabled), #director-open:hover { border-color: var(--primary); cursor: pointer }
+#director button:disabled { opacity: .45 }
+#director .director-line select { width: min(180px, 34vw); margin-right: auto }
+#director [data-delete], #director-status.error { color: var(--danger) }
+.director-actor, .director-hints, .director-direction { display: grid; gap: 12px; align-items: end }
+.director-actor { grid-template-columns: 1fr 3fr; padding: 0 22px 14px }
+.director-hints { grid-template-columns: 3fr 2fr }
+.director-direction { grid-template-columns: 1fr auto }
+#director .director-direction label:last-child { display: flex; align-items: center; min-height: 36px }
+#director input[type=checkbox] { accent-color: var(--primary) }
+#director textarea[readonly] { background: var(--primary-soft) }
+#director-list {
+  padding: 14px 22px; border-block: 1px solid var(--border); background: var(--surface-soft);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+#director textarea { line-height: 1.5 }
+#director-paste { padding: 16px 22px; overflow-y: auto }
+#director-paste button { margin-top: 12px }
+#director article { display: grid; gap: 10px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px }
+#director article + article { margin-top: 12px }
+#director article:focus-within { border-color: var(--primary) }
+#director article strong { font-variant-numeric: tabular-nums; color: var(--primary) }
+#director-status { color: var(--text-soft); font-size: 13px; margin-bottom: 12px }
+#director #director-save { background: var(--primary); color: var(--surface); border-color: transparent }
+#director-analyze { margin-left: auto }
+@media (max-width: 580px) {
+  #director header, #director footer, #director article, #director-list { padding: 10px }
+  .director-actor { grid-template-columns: 1fr 2fr; padding: 0 10px 10px }
+  .director-tabs { order: 3; width: 100% }
+  .director-hints, .director-actions { display: grid; grid-template-columns: 1fr 1fr }
+  #director button { padding: 7px 8px }
+  #director-analyze { margin: 0 }
+  #director-save { grid-column: 1 / -1 }
+}

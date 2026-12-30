@@ -1,0 +1,51 @@
+<dialog id="director" aria-labelledby="director-title">
+  <header>
+    <h2 id="director-title">上下文感知导演</h2>
+    <div class="director-tabs">
+      <button id="director-all" aria-pressed="true">剧本视图</button>
+      <button id="director-filter" aria-pressed="false">分角色视图</button>
+    </div>
+    <button id="director-close" aria-label="关闭导演">✕</button>
+  </header>
+  <section class="director-actor">
+    <label>当前角色<select id="director-role"></select></label>
+    <label>一句话人设 · 仅用于本次工作区<input id="director-persona" maxlength="200" placeholder="例如，寡言的老船长，越是紧张越冷静"></label>
+  </section>
+  <div id="director-list"></div>
+  <section id="director-paste" hidden>
+    <label>每行输入「角色名：台词」，使用已加入工作台的角色。未分角色时每行一句即可。
+      <textarea rows="7" placeholder="林夏：听得到吗？&#10;阿澈：听得到。"></textarea>
+    </label>
+    <button id="director-append">追加到剧本末尾</button>
+  </section>
+  <footer>
+    <div id="director-status" role="status"></div>
+    <div class="director-actions">
+      <button id="director-add">＋ 添加台词</button>
+      <button id="director-import">粘贴对白</button>
+      <button id="director-export">导出剧本</button>
+      <button id="director-analyze">AI 分析未锁定句</button>
+      <button id="director-save">应用到工作台</button>
+    </div>
+  </footer>
+  <template id="director-row">
+    <article>
+      <div class="director-line">
+        <strong></strong>
+        <select aria-label="说话人"></select>
+        <button data-move="-1" aria-label="上移">↑</button>
+        <button data-move="1" aria-label="下移">↓</button>
+        <button data-delete>移除</button>
+      </div>
+      <input data-field="text" aria-label="原句" placeholder="输入要朗读的原句" maxlength="4000">
+      <div class="director-hints">
+        <label>情感描述<input data-field="description" maxlength="500" placeholder="例如，表面赞同，实际在反讽"></label>
+        <label>关键词<input data-field="keywords" placeholder="克制，轻笑，尾音上扬"></label>
+      </div>
+      <div class="director-direction">
+        <label>情绪指令<textarea data-field="instruction" rows="2" maxlength="160" placeholder="可手写或让 AI 分析，生成时优先使用这里的指令"></textarea></label>
+        <label><input type="checkbox">锁定</label>
+      </div>
+    </article>
+  </template>
+</dialog>

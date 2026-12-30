@@ -18,7 +18,11 @@
           "gpt_sovits_v2", "vox_design", "voice_design", "voice_design_then_clone"] },
         "mode": { "enum": ["auto", "assisted"] },
         "preset": { "type": "string" },
-        "options": { "type": "object", "additionalProperties": { "type": "string" } }
+        "options": {
+          "type": "object",
+          "properties": { "persona": { "type": "string", "maxLength": 200 } },
+          "additionalProperties": { "type": "string" }
+        }
       },
       "oneOf": [
         { "properties": { "filename": { "type": "null" }, "reference": { "type": "null" } } },

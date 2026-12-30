@@ -9,7 +9,7 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from .records import read_record, write_record
 from .voice import SUPPORTED_AUDIO_EXTENSIONS
@@ -23,6 +23,13 @@ class Character(BaseModel):
     mode: Literal["auto", "assisted"] = "assisted"
     preset: str = ""
     options: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("options")
+    @classmethod
+    def validate_persona(cls, options):
+        if len(options.get("persona", "")) > 200:
+            raise ValueError("角色人设最多 200 字。")
+        return options
 
 
 AUDIO_TYPES = SUPPORTED_AUDIO_EXTENSIONS | {".aac"}

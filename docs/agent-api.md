@@ -8,7 +8,7 @@
 
 ## 安装 Codex Skill
 
-把 [skills/simpletts-agent](../skills/simpletts-agent) 整个文件夹复制到 `~/.codex/skills/`，确认目录为 `~/.codex/skills/simpletts-agent/SKILL.md`。[独立 Skill ZIP](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.6.1/simpletts-agent-1.6.1.zip) 直接解压到同一位置即可。重新启动 Codex，打开工作台并保存至少一个角色，在新会话中试试：
+把 [skills/simpletts-agent](../skills/simpletts-agent) 整个文件夹复制到 `~/.codex/skills/`，确认目录为 `~/.codex/skills/simpletts-agent/SKILL.md`。[独立 Skill ZIP](https://github.com/qingchenyouforcc/Simple-TTS/releases/download/v1.7.0/simpletts-agent-1.7.0.zip) 直接解压到同一位置即可。重新启动 Codex，打开工作台并保存至少一个角色，在新会话中试试：
 
 > 用 $simpletts-agent 查看本机有哪些角色，把这段对白同步到 Agent 页，先保留为草稿。
 
@@ -71,11 +71,28 @@ Invoke-RestMethod "$api/jobs" -Method Post -Headers $headers -ContentType 'appli
 
 核对台词后点击 **开始配音**。把 `start` 改为 `$true`，提交后就会直接排队。多角色对白按说话顺序写进 `lines`，每句可以指定一个角色、普通音色或 GPT-SoVITS V2 预设。
 
+## 独立情绪分析
+
+v1.7.0 提供 `POST /api/agent/v1/analyze`，需带 `X-Studio-Agent: 1`。使用仓库中的新版 Skill，可将以下内容保存为 `scene.json`，运行 `python skills/simpletts-agent/scripts/studio.py analyze scene.json`。独立分析会加载 Qwen3.5，无需音色，不创建任务或音频。
+
+```json
+{"lines":[
+  {"speaker":"林夏","text":"都十点了。","instruction":"压低声音，语速稍慢","locked":true},
+  {"speaker":"阿澈","text":"我才迟到两个小时。","context_only":true},
+  {"speaker":"林夏","text":"你可真准时。","persona":"擅长冷幽默","description":"反讽","keywords":["克制","停顿"]}
+]}
+```
+
+接口按原顺序返回 `lines`，把分析结果写入每行的 `instruction`。可用 `character` 替换临时的 `speaker`，按角色名或 ID 读取已保存的人设。显式传入非空 `persona` 会覆盖人设。每句最多参考前面三句，`context_only: true` 和锁定句只提供上下文。重新分析会覆盖未锁定指令。全部锁定或仅供参考时跳过推理。
+
+提交配音时，给每行指定实际的 `character`、`voice` 或 `v2`，移除分析专用的 `speaker` 和 `context_only`。仅为情景配音角色保留导演字段。需要直接采用分析结果时传入 `instruction`，希望重新判断时省略该字段并取消锁定。
+
 ## 接口清单
 
 | 方法 | 相对路径 | 用途 |
 | --- | --- | --- |
-| GET | `/catalog` | 获取本机已保存的角色（id、name、engine）、普通音色名和 V2 预设名 |
+| GET | `/catalog` | 获取本机已保存的角色（id、name、engine、persona）、普通音色名和 V2 预设名 |
+| POST | `/analyze` | 按剧本顺序分析情绪，保留锁定指令，不合成音频 |
 | POST | `/validate` | 用提交任务的相同请求体检查台词、引用和必填项。返回按顺序解析的 lines，不入队、不加载模型 |
 | POST | `/jobs` | 返回 202 和任务详情。默认直接排队，传 `start: false` 创建待确认草稿 |
 | GET | `/jobs` | 返回 `jobs` 摘要数组，新任务在前 |
@@ -158,8 +175,11 @@ if job["error"]:
 | `voice` | 普通音色预设名，使用 VoxCPM2 可控克隆 |
 | `v2` | GPT-SoVITS V2 预设名，使用预设的参考音频、语言和权重 |
 | `style` | 可选的逐句表演指令，覆盖支持语气控制的角色设置。V2、Hi-Fi 和 Qwen 参考音频克隆不支持该字段 |
+| `persona` | 情景配音的一句话人设，最多 200 字 |
+| `description`、`keywords` | 情感描述最多 500 字，关键词为字符串数组，最多 32 项，每项最多 60 字 |
+| `instruction`、`locked` | 情绪指令为 2–160 字。锁定需有指令。不能同时填写 `style` 与 `instruction` |
 
-情景配音使用单行正文。未提供 `style` 时自动分析情绪，提供 2–160 字的 `style` 则直接用作情绪指令，跳过分析。这里不使用手工工作台的三行辅助格式。VoxCPM2 可在任务顶层设置 `cfg_value`（1–3）、`inference_timesteps`（4–30）、`normalize` 和 `denoise`，默认分别为 2、10、false 和 false。
+情景配音使用单行正文。未提供 `style` 或 `instruction` 时会跨角色、跨分段参考前文自动分析，任务详情返回最终指令。已有指令或 2–160 字的 `style` 会直接用于合成。这里不使用手工工作台的三行辅助格式。VoxCPM2 可在任务顶层设置 `cfg_value`（1–3）、`inference_timesteps`（4–30）、`normalize` 和 `denoise`，默认分别为 2、10、false 和 false。
 
 ## 进度与边界
 

@@ -206,3 +206,30 @@ def test_assisted_failure_reports_item_number() -> None:
         analyzer.analyze_assisted(
             [AssistedSceneInput(1, "原句", "描述", ("关键词",))]
         )
+
+
+def test_directed_prompt_keeps_target_and_drops_old_context_first():
+    model = FakeLlamaModel(responses=[
+        '{"instruction":"情绪：克制；强度：轻；语速：慢；音高：低；音量：轻；节奏与停顿：自然停顿。"}',
+    ])
+    model.tokenize = lambda text, **kwargs: [0] * (4096 if "旧句".encode() in text else 3)
+    analyzer = EmotionAnalyzer(model_path="unused.gguf", n_ctx=2048)
+    analyzer._model = model
+    cue = AssistedSceneInput(5, "真准时啊。", "反讽", ("轻笑",), "小王", "沉稳",
+                             (("甲", "旧句"), ("乙", "我迟到了。")))
+    analysis, = analyzer.analyze_directed([cue])
+    prompt = model.calls[0]["messages"][-1]["content"]
+    assert all(text in prompt for text in ("乙", "我迟到了。", "小王", "沉稳", "真准时啊。", "轻笑", "反讽"))
+    assert "旧句" not in prompt
+    assert analysis.index == 5 and analysis.description == "反讽" and model.closed
+
+
+def test_ordinary_analysis_never_uses_future_lines():
+    reply = '{"instruction":"情绪：克制；强度：轻；语速：慢；音高：低；音量：轻；节奏与停顿：自然停顿。"}'
+    model = FakeLlamaModel(responses=[reply] * 5)
+    analyzer = EmotionAnalyzer(model_path="unused.gguf")
+    analyzer._model = model
+    analyzer.analyze_lines(["第一句", "第二句", "第三句", "第四句", "第五句"])
+    prompts = [call["messages"][-1]["content"] for call in model.calls]
+    assert "第二句" not in prompts[0] and "第一句" in prompts[1]
+    assert "第一句" not in prompts[-1] and "第二句" in prompts[-1] and "第四句" in prompts[-1]

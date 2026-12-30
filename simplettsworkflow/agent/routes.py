@@ -1,6 +1,9 @@
 """Local-only, versioned API for Agent clients and the task monitor."""
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 
+from ..generation.progress import tracking
+from ..presets.characters import list_characters
+from .director import AnalysisJob, Scene
 from .plan import Speakers, Submission
 from .responses import Catalog, JobDetail, JobList, JobSummary, Preview
 from .queue import JobQueue
@@ -29,6 +32,21 @@ def agent_router(database, voices, v2_root, run, serialize):
     @router.get("/catalog", summary="列出可调用的角色和音色")
     def catalog() -> Catalog:
         return Speakers(database, voices, v2_root).catalog()
+
+    @router.post("/analyze", summary="按剧本顺序分析情绪，不生成音频")
+    def analyze(scene: Scene, progress_id: str = Header("", alias="X-Progress-ID", max_length=64)) -> Scene:
+        try:
+            characters = list_characters(database) if any(line.character for line in scene.lines) else []
+            pending = scene.prepare(characters)
+            if pending:
+                with tracking(progress_id, len(pending), True, analysis_only=True):
+                    for analysis in run(AnalysisJob(pending)):
+                        scene.lines[analysis.index - 1].instruction = analysis.instruction
+            return scene
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(500, str(exc)) from exc
 
     @router.post("/validate", summary="校验台词和参考素材，不加载模型")
     def validate(script: Submission) -> Preview:

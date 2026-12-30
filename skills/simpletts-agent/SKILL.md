@@ -1,6 +1,6 @@
 ---
 name: simpletts-agent
-description: 使用本机 Simple-TTS 的 Agent API 校验多角色台词、同步待确认草稿、提交配音、查询或取消任务并交付 WAV 与 ZIP。用户提到该工作台、SimpleTTS、已有的本地角色或 GPT-SoVITS V2 预设并希望通过 Agent 操作时使用。
+description: 使用本机 Simple-TTS 的 Agent API 校验多角色台词、独立分析情绪、同步待确认草稿、提交配音、查询或取消任务并交付 WAV 与 ZIP。用户提到该工作台、SimpleTTS、已有的本地角色或 GPT-SoVITS V2 预设并希望通过 Agent 操作时使用。
 ---
 
 # Simple-TTS 本机配音
@@ -23,6 +23,12 @@ description: 使用本机 Simple-TTS 的 Agent API 校验多角色台词、同�
 
 每句只选 character、voice、v2 中的一项。V2、vox_hifi_clone、clone 省略 style。scene_dubbing 不填时自动分析，填写 2–160 字会跳过分析。每批 1–200 句，每句单行至多 4000 字，全文至多 40000 字。按自然段拆分超限任务，记录每批的原文起始行。
 
+## 上下文感知导演（v1.7.0 起）
+
+用户只要分析时，运行 `python scripts/studio.py analyze scene.json`，无需参考录音。单角色也可以用 `analyze lines.txt --character 旁白`。JSON 顶层只填 lines，逐句使用临时 speaker 或已保存的 character，按需填写 persona、description 和字符串数组 keywords。前面三句按出场顺序提供上下文。context_only 为 true 的行不分析，locked 为 true 的行需有 2–160 字 instruction，分析时保留。重新分析会覆盖其余指令。
+
+提交配音时按原出场顺序指定真实来源，去掉 speaker 和 context_only。仅情景配音角色保留导演字段。已有 instruction 会直接用于配音，不再填写 style。要让模型自动判断时省略这两项并取消锁定。
+
 ## 按用户意图执行
 
 - 仅检查用 `python scripts/studio.py validate script.json`。不会创建任务。提交自带校验，无需例行重复检查。
@@ -35,4 +41,4 @@ description: 使用本机 Simple-TTS 的 Agent API 校验多角色台词、同�
 
 检查 status。仅 completed 代表全部完成。按 items[].index（从 1 开始）列出角色和 WAV 链接，长脚本可给出总数及 archive_url 整包链接。链接只在本机服务可用时有效。failed 或 cancelled 时说明 error、已完成的句数和可用音频。需要补录时仅提交未完成的台词并使用新的 request_id。
 
-无法运行 Python 时可直接调用同一工作台的 `/api/agent/v1`，所有请求加 `X-Studio-Agent: 1`，正文为 UTF-8 JSON。GET /catalog、GET /jobs、GET /jobs/{id}、GET /jobs/{id}/wait?timeout=20，POST /validate、POST /jobs、POST /jobs/{id}/start、POST /jobs/{id}/cancel。直接 POST /jobs 必须自行明确 start 布尔值并指定唯一 request_id，省略 start 会立即排队。等待接口每次最多等 30 秒，活跃时只返回摘要，结束或草稿返回详情。原始音频 URL 需要补上本机来源地址。
+无法运行 Python 时可直接调用同一工作台的 `/api/agent/v1`，所有请求加 `X-Studio-Agent: 1`，正文为 UTF-8 JSON。GET /catalog、GET /jobs、GET /jobs/{id}、GET /jobs/{id}/wait?timeout=20，POST /analyze、POST /validate、POST /jobs、POST /jobs/{id}/start、POST /jobs/{id}/cancel。直接 POST /jobs 必须自行明确 start 布尔值并指定唯一 request_id，省略 start 会立即排队。等待接口每次最多等 30 秒，活跃时只返回摘要，结束或草稿返回详情。原始音频 URL 需要补上本机来源地址。
